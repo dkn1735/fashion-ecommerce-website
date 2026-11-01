@@ -1,30 +1,66 @@
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag, User } from "lucide-react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { cn } from "@/lib/utils";
+
+function NavLinks({ className }: { className?: string }) {
+  return (
+    <ul className={cn("scrollbar-none flex overflow-x-auto", className)}>
+      {siteConfig.nav.map((item) => (
+        <li key={item.label} className="shrink-0">
+          <Link
+            href={item.href}
+            className={cn(
+              "block py-2 text-sm whitespace-nowrap link",
+              "sale" in item && item.sale && "font-bold text-sale",
+            )}
+          >
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function SiteHeader() {
+  const icon = buttonVariants({ variant: "ghost", size: "icon" });
+
   return (
-    <header className="border-foreground/10 border-b">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="container-wide flex h-(--header-height) items-center justify-between gap-6">
+        <Link href="/" className="text-xl font-bold tracking-tight">
           {siteConfig.name}
         </Link>
-        <nav className="hidden gap-6 text-sm sm:flex">
-          {siteConfig.nav.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className="text-foreground/70 hover:text-foreground transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
+
+        <nav aria-label="Main" className="hidden md:block">
+          <NavLinks className="gap-6" />
         </nav>
-        <span aria-label="Cart" className="text-foreground/70">
-          <ShoppingBag className="size-5" />
-        </span>
+
+        {/* Placeholders until search, account and cart are built. */}
+        <div className="-mr-2 flex items-center">
+          <span aria-label="Search" role="img" className={icon}>
+            <Search className="size-5!" strokeWidth={1.75} />
+          </span>
+          <span
+            aria-label="Account"
+            role="img"
+            className={cn(icon, "hidden sm:inline-flex")}
+          >
+            <User className="size-5!" strokeWidth={1.75} />
+          </span>
+          <span aria-label="Cart" role="img" className={icon}>
+            <ShoppingBag className="size-5!" strokeWidth={1.75} />
+          </span>
+        </div>
       </div>
+
+      {/* Below desktop the nav becomes a swipeable row. */}
+      <nav aria-label="Main mobile" className="border-t md:hidden">
+        <NavLinks className="container-wide gap-5" />
+      </nav>
     </header>
   );
 }
