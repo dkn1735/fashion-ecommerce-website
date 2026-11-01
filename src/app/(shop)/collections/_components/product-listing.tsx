@@ -10,6 +10,7 @@ import {
   applyFilters,
   clearHref,
   getFacets,
+  groupByArrivalWeek,
   parseFilters,
   sortOptions,
   toggleHref,
@@ -73,7 +74,26 @@ export function ProductListing({
       })),
   );
 
-  const itemCount = `${results.length} ${results.length === 1 ? "item" : "items"}`;
+  const countLabel = (count: number) =>
+    `${count} ${count === 1 ? "item" : "items"}`;
+  const itemCount = countLabel(results.length);
+  const groups = listing.groupByArrival
+    ? groupByArrivalWeek(results, filters.sort)
+    : undefined;
+
+  const grid = (products: typeof results, preloadFirstRow: boolean) => (
+    <ul className={LISTING_GRID}>
+      {products.map((product, index) => (
+        <li key={product.id}>
+          <ProductCard
+            product={product}
+            sizes={LISTING_SIZES}
+            preload={preloadFirstRow && index < 2}
+          />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -210,17 +230,31 @@ export function ProductListing({
       >
         {results.length > 0 ? (
           <>
-            <ul className={LISTING_GRID}>
-              {results.map((product, index) => (
-                <li key={product.id}>
-                  <ProductCard
-                    product={product}
-                    sizes={LISTING_SIZES}
-                    preload={!listing.image && index < 2}
-                  />
-                </li>
-              ))}
-            </ul>
+            {groups ? (
+              <div className="flex flex-col gap-12 md:gap-16">
+                {groups.map((group, index) => (
+                  <section
+                    key={group.key}
+                    aria-labelledby={`arrivals-${group.key}`}
+                  >
+                    <div className="mb-4 flex items-baseline justify-between gap-4 border-b pb-3 md:mb-6">
+                      <h2
+                        id={`arrivals-${group.key}`}
+                        className="text-lg tracking-tight md:text-xl"
+                      >
+                        {group.label}
+                      </h2>
+                      <p className="text-xs text-subtle tabular-nums">
+                        {countLabel(group.products.length)}
+                      </p>
+                    </div>
+                    {grid(group.products, !listing.image && index === 0)}
+                  </section>
+                ))}
+              </div>
+            ) : (
+              grid(results, !listing.image)
+            )}
             <p className="mt-14 text-center text-xs text-subtle md:mt-20">
               You&apos;ve seen all {itemCount}
             </p>

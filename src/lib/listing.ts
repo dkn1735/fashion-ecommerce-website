@@ -24,6 +24,8 @@ export type Listing = {
   description?: string;
   /** Campaign image shown above the grid (editorial edits only). */
   image?: ImageAsset;
+  /** Split the grid into arrival weeks when sorted by date. */
+  groupByArrival?: boolean;
   products: Product[];
 };
 
@@ -63,6 +65,9 @@ const forWomen = (products: Product[]) =>
 const forMen = (products: Product[]) =>
   featured(products.filter((item) => item.department !== "women"));
 
+/** The New arrivals page: the newest products, a few weeks deep. */
+const NEW_ARRIVALS_COUNT = 16;
+
 const listingDefinitions: ListingDefinition[] = [
   {
     slug: "all",
@@ -73,9 +78,11 @@ const listingDefinitions: ListingDefinition[] = [
   },
   {
     slug: "new",
-    title: "New in",
-    description: "The latest arrivals, added every week.",
-    select: (products) => products.slice(0, 12),
+    title: "New arrivals",
+    description:
+      "The latest pieces to land, newest first. New styles every week.",
+    groupByArrival: true,
+    select: (products) => products.slice(0, NEW_ARRIVALS_COUNT),
   },
   {
     slug: "best-sellers",
@@ -278,6 +285,51 @@ export function applyFilters(items: Product[], filters: Filters) {
     items.filter((product) => matches(product, filters)),
     filters.sort,
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Arrival weeks                                                       */
+/* ------------------------------------------------------------------ */
+
+export type ArrivalGroup = { key: string; label: string; products: Product[] };
+
+const weekLabel = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/** Monday (UTC) of the week a product arrived. */
+function weekStart(date: Date) {
+  const day = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day;
+}
+
+/**
+ * Group date-sorted products by arrival week, keeping their order.
+ * Returns undefined for other sorts, where week headings would be misleading.
+ */
+export function groupByArrivalWeek(
+  items: Product[],
+  sort: SortKey,
+): ArrivalGroup[] | undefined {
+  if (sort !== "recommended" && sort !== "newest") return undefined;
+  const groups = new Map<string, ArrivalGroup>();
+  for (const product of items) {
+    const start = weekStart(product.createdAt);
+    const key = start.toISOString().slice(0, 10);
+    const group = groups.get(key) ?? {
+      key,
+      label: `Week of ${weekLabel.format(start)}`,
+      products: [],
+    };
+    group.products.push(product);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 /* ------------------------------------------------------------------ */
