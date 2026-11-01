@@ -39,11 +39,11 @@ export function SiteHeader() {
           <NavLinks className="gap-6" />
         </nav>
 
-        {/* Placeholders until search, account and cart are built. */}
+        {/* Account and cart are placeholders until they are built. */}
         <div className="-mr-2 flex items-center">
-          <span aria-label="Search" role="img" className={icon}>
+          <Link href="/search" aria-label="Search" className={icon}>
             <Search className="size-5!" strokeWidth={1.75} />
-          </span>
+          </Link>
           <span
             aria-label="Account"
             role="img"

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/listing";
 import { cn } from "@/lib/utils";
 
+import { CategoryNav } from "./category-nav";
 import { FilterDrawer } from "./filter-drawer";
 import { FilterGroups } from "./filter-groups";
 import { SortSelect } from "./sort-select";
@@ -38,12 +40,15 @@ type ProductListingProps = {
   listing: Listing;
   pathname: string;
   searchParams: Record<string, string | string[] | undefined>;
+  /** Replaces the default title block (e.g. the search box on /search). */
+  intro?: ReactNode;
 };
 
 export function ProductListing({
   listing,
   pathname,
   searchParams,
+  intro,
 }: ProductListingProps) {
   const filters = parseFilters(searchParams);
   const results = applyFilters(listing.products, filters);
@@ -104,7 +109,9 @@ export function ProductListing({
         />
       </div>
 
-      {listing.image ? (
+      {intro ? (
+        <div className="container-wide pt-3 pb-5 md:pt-4 md:pb-8">{intro}</div>
+      ) : listing.image ? (
         // Edits get a campaign image; the products still start within the first screen.
         <div className="container-wide pt-4">
           <div className="relative flex h-[22rem] items-end overflow-hidden rounded-xs bg-surface sm:h-[24rem] md:h-[28rem]">
@@ -138,6 +145,10 @@ export function ProductListing({
             <p className="max-w-lg text-muted">{listing.description}</p>
           )}
         </div>
+      )}
+
+      {listing.categories && (
+        <CategoryNav categories={listing.categories} active={listing.slug} />
       )}
 
       {/* Toolbar: one quiet row in normal flow above the grid. Deliberately

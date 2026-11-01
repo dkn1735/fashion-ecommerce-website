@@ -7,11 +7,15 @@
 import "server-only";
 
 import { cache } from "react";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, exists } from "drizzle-orm";
 
 import { db } from "@/db";
-import { products as productsTable, productStock } from "@/db/schema";
-import type { Product } from "@/lib/types";
+import {
+  categories as categoriesTable,
+  products as productsTable,
+  productStock,
+} from "@/db/schema";
+import type { Category, Product } from "@/lib/types";
 
 const findProducts = (where?: ReturnType<typeof eq>) =>
   db.query.products.findMany({
@@ -85,3 +89,19 @@ export async function getBestSellers(limit?: number) {
     .sort((a, b) => a.bestSellerRank! - b.bestSellerRank!);
   return limit === undefined ? ranked : ranked.slice(0, limit);
 }
+
+/** Categories that have at least one product, A–Z. */
+export const getCategories = cache(async (): Promise<Category[]> => {
+  return db
+    .select({ slug: categoriesTable.slug, name: categoriesTable.name })
+    .from(categoriesTable)
+    .where(
+      exists(
+        db
+          .select({ id: productsTable.id })
+          .from(productsTable)
+          .where(eq(productsTable.categoryId, categoriesTable.id)),
+      ),
+    )
+    .orderBy(asc(categoriesTable.name));
+});

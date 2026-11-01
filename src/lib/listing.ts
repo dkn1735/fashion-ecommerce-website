@@ -5,14 +5,14 @@
  * so every filtered view is a shareable link.
  */
 
-import { getProducts } from "@/lib/catalog";
+import { getCategories, getProducts } from "@/lib/catalog";
 import {
   collections,
   colorFamilies,
   editorial,
   getColorFamilies,
 } from "@/lib/content";
-import type { ImageAsset, Product } from "@/lib/types";
+import type { Category, ImageAsset, Product } from "@/lib/types";
 
 /* ------------------------------------------------------------------ */
 /* Collections                                                         */
@@ -26,10 +26,12 @@ export type Listing = {
   image?: ImageAsset;
   /** Split the grid into arrival weeks when sorted by date. */
   groupByArrival?: boolean;
+  /** Category pages: every category, for switching between them. */
+  categories?: Category[];
   products: Product[];
 };
 
-type ListingDefinition = Omit<Listing, "products"> & {
+type ListingDefinition = Omit<Listing, "products" | "categories"> & {
   /** Picks this listing's products, in "recommended" order, from all products (newest first). */
   select: (products: Product[]) => Product[];
 };
@@ -102,12 +104,8 @@ const listingDefinitions: ListingDefinition[] = [
   },
   { slug: "women", title: "Women", select: forWomen },
   { slug: "men", title: "Men", select: forMen },
-  { slug: "dresses", title: "Dresses", select: byCategory("dresses") },
-  { slug: "tops", title: "Tops & tees", select: byCategory("tops") },
-  { slug: "outerwear", title: "Outerwear", select: byCategory("outerwear") },
-  { slug: "denim", title: "Denim", select: byCategory("denim") },
-  { slug: "knitwear", title: "Knitwear", select: byCategory("knitwear") },
-  { slug: "bags", title: "Bags", select: byCategory("bags") },
+  // Single categories (dresses, denim, …) come from the database; see
+  // getListing(). Accessories is wider than its category, for the nav link.
   {
     slug: "accessories",
     title: "Accessories",
@@ -159,15 +157,34 @@ const listingDefinitions: ListingDefinition[] = [
   },
 ];
 
-const listingSlugs = new Set(listingDefinitions.map((listing) => listing.slug));
-
+/**
+ * A listing by slug: a defined listing (new, sale, edits, …) first, otherwise
+ * a category from the database. Unknown slugs return undefined (404).
+ */
 export async function getListing(slug: string): Promise<Listing | undefined> {
+  const [products, categories] = await Promise.all([
+    getProducts(),
+    getCategories(),
+  ]);
+  const isCategory = categories.some((category) => category.slug === slug);
+  const categoryNav = isCategory ? { categories } : {};
+
   const definition = listingDefinitions.find(
     (listing) => listing.slug === slug,
   );
-  if (!definition) return undefined;
-  const { select, ...listing } = definition;
-  return { ...listing, products: select(await getProducts()) };
+  if (definition) {
+    const { select, ...listing } = definition;
+    return { ...listing, ...categoryNav, products: select(products) };
+  }
+
+  const category = categories.find((item) => item.slug === slug);
+  if (!category) return undefined;
+  return {
+    slug,
+    title: category.name,
+    ...categoryNav,
+    products: byCategory(slug)(products),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -207,7 +224,11 @@ const SIZE_ORDER = [
 export type FacetKey = "category" | "color" | "size" | "price";
 
 /** Active filter values, keyed like the URL params. */
-export type Filters = Record<FacetKey, string[]> & { sort: SortKey };
+export type Filters = Record<FacetKey, string[]> & {
+  sort: SortKey;
+  /** Search query; carried through filter links on the search page. */
+  q?: string;
+};
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -231,6 +252,7 @@ export function parseFilters(params: SearchParams): Filters {
     // Price is single-select.
     price: list("price").slice(0, 1),
     sort,
+    q: [params.q].flat()[0]?.trim() || undefined,
   };
 }
 
@@ -418,6 +440,7 @@ export function getFacets(items: Product[], filters: Filters): Facet[] {
 
 export function toQueryString(filters: Filters) {
   const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
   for (const facet of FACETS) {
     if (filters[facet].length) params.set(facet, filters[facet].join(","));
   }
@@ -453,6 +476,7 @@ export function clearHref(pathname: string, filters: Filters) {
       size: [],
       price: [],
       sort: filters.sort,
+      q: filters.q,
     })
   );
 }
@@ -465,19 +489,9 @@ export function activeFilterCount(filters: Filters) {
 /* Product page helpers                                                */
 /* ------------------------------------------------------------------ */
 
-/**
- * Where a product's category lives: its own collection when one exists
- * (e.g. /collections/dresses), otherwise the department listing filtered
- * to that category (e.g. /collections/women?category=trousers).
- */
+/** Every category with products has its own page, e.g. /collections/dresses. */
 export function categoryHref(product: Product) {
-  const category = product.category.slug;
-  if (listingSlugs.has(category)) return `/collections/${category}`;
-  const base =
-    product.department === "unisex"
-      ? "/collections"
-      : `/collections/${product.department}`;
-  return `${base}?category=${category}`;
+  return `/collections/${product.category.slug}`;
 }
 
 /** Same category first, then the same department; never the product itself. */
