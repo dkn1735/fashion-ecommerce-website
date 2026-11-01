@@ -8,15 +8,21 @@ export type ImageAsset = { src: string; alt: string };
 
 export type Swatch = { name: string; hex: string };
 
+export type Department = "women" | "men" | "unisex";
+
 export type Product = {
   id: string;
   slug: string;
   name: string;
+  /** Product type, used for the category filter. */
   category: string;
+  department: Department;
   price: number;
   compareAt?: number;
   badge?: "New" | "Bestseller";
   colors: Swatch[];
+  /** Sizes in the order they should be shown. */
+  sizes: string[];
   image: ImageAsset;
 };
 
@@ -157,10 +163,62 @@ export const editorial = {
   look: ["p04", "p01", "p13"],
 };
 
+/** Shopper-facing colour groups for the colour filter. */
+export const colorFamilies = [
+  { value: "black", label: "Black", hex: "#1c1c1c" },
+  { value: "white", label: "White", hex: "#ffffff" },
+  { value: "neutral", label: "Neutral", hex: "#d9cbb5" },
+  { value: "brown", label: "Brown", hex: "#8b5a3c" },
+  { value: "grey", label: "Grey", hex: "#8d8d8d" },
+  { value: "blue", label: "Blue", hex: "#2f4a78" },
+  { value: "red", label: "Red", hex: "#c8322a" },
+  { value: "pink", label: "Pink", hex: "#e8b4b0" },
+  { value: "green", label: "Green", hex: "#6f7d5e" },
+  { value: "metallic", label: "Metallic", hex: "#c9b37e" },
+] as const;
+
+export type ColorFamily = (typeof colorFamilies)[number]["value"];
+
+/** Maps each swatch name used below to its filter group. */
+const swatchFamily: Record<string, ColorFamily> = {
+  Black: "black",
+  White: "white",
+  Ivory: "white",
+  Cream: "neutral",
+  Stone: "neutral",
+  Tan: "brown",
+  Cognac: "brown",
+  Charcoal: "grey",
+  Grey: "grey",
+  Navy: "blue",
+  "Mid Blue": "blue",
+  "Dark Blue": "blue",
+  Sky: "blue",
+  Red: "red",
+  Blush: "pink",
+  Pink: "pink",
+  Sage: "green",
+  Olive: "green",
+  Gold: "metallic",
+  Silver: "metallic",
+};
+
+export function getColorFamilies(product: Product): ColorFamily[] {
+  const families = product.colors
+    .map((color) => swatchFamily[color.name])
+    .filter((family): family is ColorFamily => family !== undefined);
+  return [...new Set(families)];
+}
+
+const LETTER = ["XS", "S", "M", "L", "XL"];
+const WAIST = ["24", "26", "28", "30", "32"];
+const ONE_SIZE = ["One size"];
+
 const p = (
   id: string,
   name: string,
   category: string,
+  department: Department,
   price: number,
   photo: string,
   alt: string,
@@ -174,17 +232,21 @@ const p = (
     .replace(/(^-|-$)/g, ""),
   name,
   category,
+  department,
   price,
   colors,
+  sizes: LETTER,
   image: img(photo, alt, 900),
   ...extra,
 });
 
+/** Newest first. */
 export const products: Product[] = [
   p(
     "p01",
     "Fringe Crochet Poncho",
     "Knitwear",
+    "women",
     4800,
     "1434389677669-e08b4cac3105",
     "Cream crochet poncho with fringe on a hanger",
@@ -192,12 +254,13 @@ export const products: Product[] = [
       { name: "Cream", hex: "#efe6d6" },
       { name: "Black", hex: "#1c1c1c" },
     ],
-    { badge: "New" },
+    { badge: "New", sizes: ["XS", "S", "M", "L"] },
   ),
   p(
     "p02",
     "Belted Floral Midi Dress",
     "Dresses",
+    "women",
     6900,
     "1572804013309-59a88b7e92f1",
     "Woman in a red floral midi dress with a woven belt",
@@ -211,6 +274,7 @@ export const products: Product[] = [
     "p03",
     "Essential Crew Tee",
     "Tops",
+    "men",
     1800,
     "1521572163474-6864f9cf17ab",
     "Man wearing a plain white crew-neck t-shirt",
@@ -225,6 +289,7 @@ export const products: Product[] = [
     "p04",
     "Suede-Touch Bomber",
     "Outerwear",
+    "women",
     8900,
     "1591047139829-d91aecb6caea",
     "Tan bomber jacket held up on a hanger",
@@ -238,6 +303,7 @@ export const products: Product[] = [
     "p05",
     "Classic Leather Biker",
     "Outerwear",
+    "unisex",
     18900,
     "1551028719-00167b16eac5",
     "Black leather biker jacket on a hanger",
@@ -247,7 +313,8 @@ export const products: Product[] = [
   p(
     "p06",
     "Utility Cargo Jogger",
-    "Bottoms",
+    "Trousers",
+    "women",
     3900,
     "1594633312681-425c7b97ccd1",
     "Pink cargo joggers with elasticated cuffs",
@@ -260,6 +327,7 @@ export const products: Product[] = [
     "p07",
     "Round Wire Sunglasses",
     "Accessories",
+    "unisex",
     2900,
     "1511499767150-a48a237f0083",
     "Round gold wire sunglasses with dark lenses",
@@ -267,11 +335,13 @@ export const products: Product[] = [
       { name: "Gold", hex: "#c9a86a" },
       { name: "Black", hex: "#1c1c1c" },
     ],
+    { sizes: ONE_SIZE },
   ),
   p(
     "p08",
     "Patent Top-Handle Bag",
     "Bags",
+    "women",
     12900,
     "1584917865442-de89df76afd3",
     "Glossy red top-handle bag",
@@ -279,12 +349,13 @@ export const products: Product[] = [
       { name: "Red", hex: "#c41e1e" },
       { name: "Black", hex: "#151515" },
     ],
-    { badge: "New" },
+    { badge: "New", sizes: ONE_SIZE },
   ),
   p(
     "p09",
     "Everyday Canvas Backpack",
     "Bags",
+    "unisex",
     5400,
     "1553062407-98eeb64c6a62",
     "Navy canvas backpack on a white floor",
@@ -292,12 +363,13 @@ export const products: Product[] = [
       { name: "Navy", hex: "#2a3346" },
       { name: "Grey", hex: "#5b5b5b" },
     ],
-    { compareAt: 6900 },
+    { compareAt: 6900, sizes: ONE_SIZE },
   ),
   p(
     "p10",
     "Oversized Crew Sweatshirt",
     "Knitwear",
+    "unisex",
     4200,
     "1620799140408-edc6dcb6d633",
     "White oversized sweatshirt styled flat with sneakers",
@@ -310,6 +382,7 @@ export const products: Product[] = [
     "p11",
     "Minimal Silicone Watch",
     "Accessories",
+    "unisex",
     7500,
     "1523275335684-37898b6baf30",
     "White minimalist watch with a silicone strap",
@@ -317,21 +390,24 @@ export const products: Product[] = [
       { name: "White", hex: "#f2f2f2" },
       { name: "Black", hex: "#1c1c1c" },
     ],
+    { sizes: ONE_SIZE },
   ),
   p(
     "p12",
     "Crystal Drop Earrings",
     "Jewellery",
+    "women",
     3400,
     "1535632066927-ab7c9ab60908",
     "Crystal and sapphire drop earrings on a green leaf",
     [{ name: "Silver", hex: "#c0c0c0" }],
-    { badge: "New" },
+    { badge: "New", sizes: ONE_SIZE },
   ),
   p(
     "p13",
     "Distressed Straight Jean",
     "Denim",
+    "women",
     5900,
     "1541099649105-f69ad21f3246",
     "Ripped straight-leg jeans with patches",
@@ -339,12 +415,13 @@ export const products: Product[] = [
       { name: "Mid Blue", hex: "#4a6283" },
       { name: "Dark Blue", hex: "#2b3646" },
     ],
-    { compareAt: 7900 },
+    { compareAt: 7900, sizes: WAIST },
   ),
   p(
     "p14",
     "Tailored Two-Piece Suit",
-    "Menswear",
+    "Tailoring",
+    "men",
     24900,
     "1617137968427-85924c800a22",
     "Man in a navy two-piece suit with a white shirt",
@@ -352,13 +429,158 @@ export const products: Product[] = [
       { name: "Navy", hex: "#1f2d4d" },
       { name: "Charcoal", hex: "#3b3b3b" },
     ],
+    { badge: "Bestseller", sizes: ["S", "M", "L", "XL"] },
+  ),
+  p(
+    "p15",
+    "Floral Wrap Midi Dress",
+    "Dresses",
+    "women",
+    5900,
+    "1496747611176-843222e1e57c",
+    "Woman in an ivory floral wrap dress by the sea",
+    [
+      { name: "Ivory", hex: "#f1ece2" },
+      { name: "Sky", hex: "#a9c3dc" },
+    ],
+  ),
+  p(
+    "p16",
+    "Hand Graphic Tee",
+    "Tops",
+    "men",
+    2400,
+    "1503341455253-b2e723bb3dbb",
+    "Man in a black t-shirt with a white hand graphic",
+    [
+      { name: "Black", hex: "#1c1c1c" },
+      { name: "White", hex: "#ffffff" },
+    ],
+  ),
+  p(
+    "p17",
+    "Pull-On Wide-Leg Trouser",
+    "Trousers",
+    "women",
+    4900,
+    "1506629082955-511b1aa562c8",
+    "Close-up of grey pull-on wide-leg trousers with a side pocket",
+    [
+      { name: "Grey", hex: "#8d9196" },
+      { name: "Black", hex: "#1c1c1c" },
+      { name: "Stone", hex: "#b8b2a7" },
+    ],
+    { compareAt: 6500 },
+  ),
+  p(
+    "p18",
+    "Cotton Chore Jacket",
+    "Outerwear",
+    "men",
+    9900,
+    "1507680434567-5739c80be1ac",
+    "Man fastening a dark cotton chore jacket over a white tee",
+    [
+      { name: "Black", hex: "#1c1c1c" },
+      { name: "Tan", hex: "#a8774f" },
+    ],
+  ),
+  p(
+    "p19",
+    "Striped Wide-Leg Pant",
+    "Trousers",
+    "women",
+    4500,
+    "1509631179647-0177331693ae",
+    "Woman in black and white striped wide-leg trousers against a teal wall",
+    [{ name: "Black", hex: "#1c1c1c" }],
+  ),
+  p(
+    "p20",
+    "Washed Cotton Sweatshirt",
+    "Knitwear",
+    "men",
+    4400,
+    "1516826957135-700dedea698c",
+    "Man in a washed pink sweatshirt and ripped jeans",
+    [
+      { name: "Pink", hex: "#e9c3c0" },
+      { name: "Grey", hex: "#8d8d8d" },
+      { name: "Stone", hex: "#b8b2a7" },
+      { name: "Navy", hex: "#1f2d4d" },
+      { name: "Olive", hex: "#6b705c" },
+    ],
+    { compareAt: 5500 },
+  ),
+  p(
+    "p21",
+    "Sheer Mesh Top",
+    "Tops",
+    "women",
+    3200,
+    "1524504388940-b1c1722653e1",
+    "Woman in a sheer black mesh top",
+    [{ name: "Black", hex: "#1c1c1c" }],
+    { sizes: ["XS", "S", "M", "L"] },
+  ),
+  p(
+    "p22",
+    "Oversized Utility Jacket",
+    "Outerwear",
+    "women",
+    9500,
+    "1544022613-e87ca75a784a",
+    "Woman in an oversized olive utility jacket and beanie",
+    [
+      { name: "Olive", hex: "#5f5b3e" },
+      { name: "Stone", hex: "#b8b2a7" },
+    ],
     { badge: "Bestseller" },
+  ),
+  p(
+    "p23",
+    "Tiered Maxi Dress",
+    "Dresses",
+    "women",
+    8900,
+    "1595777457583-95e059d581b8",
+    "Woman twirling in a flowing red maxi dress",
+    [
+      { name: "Red", hex: "#c8322a" },
+      { name: "Black", hex: "#1c1c1c" },
+      { name: "Navy", hex: "#1f2d4d" },
+    ],
+  ),
+  p(
+    "p24",
+    "Heavyweight Logo Tee",
+    "Tops",
+    "men",
+    2200,
+    "1618354691373-d851c5c3a990",
+    "Black heavyweight t-shirt with a small chest print on a hanger",
+    [
+      { name: "Black", hex: "#1c1c1c" },
+      { name: "White", hex: "#ffffff" },
+      { name: "Olive", hex: "#6b705c" },
+    ],
+  ),
+  p(
+    "p25",
+    "Leather Moto Jacket",
+    "Outerwear",
+    "men",
+    21900,
+    "1487222477894-8943e31ef7b2",
+    "Man in a cognac leather moto jacket, shirt and tie",
+    [{ name: "Cognac", hex: "#8b4a2b" }],
+    { compareAt: 26900 },
   ),
 ];
 
 export const newArrivals = products.slice(0, 12);
 
-export const bestSellers = [
+export const bestSellerIds = [
   "p03",
   "p14",
   "p05",
@@ -367,7 +589,11 @@ export const bestSellers = [
   "p02",
   "p10",
   "p11",
-].map(getProduct);
+  "p22",
+  "p23",
+];
+
+export const bestSellers = bestSellerIds.slice(0, 8).map(getProduct);
 
 export function getProduct(id: string): Product {
   const product = products.find((item) => item.id === id);

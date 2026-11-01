@@ -17,6 +17,8 @@ type ProductCardProps = {
   sizes?: string;
   /** Position in a ranked list; replaces the product badge. */
   rank?: number;
+  /** Preload the image (first row of a listing, where it is the LCP). */
+  preload?: boolean;
   className?: string;
 };
 
@@ -24,6 +26,7 @@ export function ProductCard({
   product,
   sizes = PRODUCT_GRID_SIZES,
   rank,
+  preload = false,
   className,
 }: ProductCardProps) {
   const swatches = product.colors.slice(0, MAX_SWATCHES);
@@ -37,6 +40,7 @@ export function ProductCard({
           alt={product.image.alt}
           fill
           sizes={sizes}
+          preload={preload}
           className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
         {/* One badge at most; the sale state is already carried by the price. */}

@@ -44,8 +44,14 @@ App Router app in `src/` with `@/*` → `src/*`.
   - Remote images are allowed only from `images.unsplash.com` (`images.remotePatterns` in `next.config.ts`).
   - Next 16 uses `preload`, not `priority`, on `next/image`.
   - Horizontal rails that bleed to the screen edge (`-mx-*` + `px-*`) also need matching `scroll-px-*`, or scroll snapping pulls the first item flush to the edge.
+- **Product listings:** `/collections` (all products) and `/collections/[slug]` share `ProductListing` in `src/app/(shop)/collections/_components/`.
+  - The collections themselves (titles, which products, campaign images) are defined in `src/lib/listing.ts`. An unknown slug returns 404.
+  - Filters and sort live in the URL (`?color=black,blue&size=m&sort=price-asc`), so filtered views are shareable. Both routes read `searchParams` and render dynamically.
+  - Filter options are plain server-rendered links (`scroll={false}`, `replace`, `prefetch={false}`) inside the `FilterDrawer` client dialog, which stays open while filters change.
+  - The toolbar is intentionally not sticky (cards scrolling under it looked clipped).
+  - The listing grid is deliberately larger than `grid-products` (2/3/4/4/5 columns) so photography leads.
 - **Class names:** combine conditional or conflicting Tailwind classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge).
-- Every component is currently a Server Component, and the whole site renders statically. Add `"use client"` only to the components that need interactivity.
+- Components are Server Components unless they need interactivity (currently only `FilterDrawer` and `SortSelect`). Add `"use client"` only where needed.
 
 ## Scope
 
