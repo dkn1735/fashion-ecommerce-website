@@ -148,6 +148,18 @@ export const editorial = {
   ],
 };
 
+/** Campaign photography beside the sign-in and sign-up forms (tablet and up). */
+export const authImagery = {
+  "sign-in": img(
+    "1475180098004-ca77a66827be",
+    "Woman in a patterned knit sweater and suede boots on a rocky shore",
+  ),
+  "sign-up": img(
+    "1539109136881-3be0616acf4b",
+    "Woman in a pale blue coat in a city square",
+  ),
+} as const;
+
 /** Shopper-facing colour groups for the colour filter. */
 export const colorFamilies = [
   { value: "black", label: "Black", hex: "#1c1c1c" },

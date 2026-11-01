@@ -20,7 +20,11 @@ npm run db:generate    # drizzle-kit generate: new SQL migration from src/db/sch
 npm run db:migrate     # apply pending migrations
 npm run db:seed        # reset products/categories/stock to the sample catalogue (idempotent)
 npm run db:studio      # browse/edit data in Drizzle Studio
+
+npm run auth:make-admin -- <email> [--revoke]   # grant/revoke the admin role (user must sign up first)
 ```
+
+Auth also needs `BETTER_AUTH_SECRET` (≥32 chars, e.g. `openssl rand -base64 32`) and `BETTER_AUTH_URL` (`http://localhost:3000` locally) in `.env`.
 
 The database is hosted on Supabase (project `tguyakqcniglxafacrrs`, region `eu-central-1`). First-time setup: set `DATABASE_URL` in `.env` (format in `.env.example`), then run `npm run db:migrate` and `npm run db:seed`. `DATABASE_URL` must point at a migrated, seeded database for `dev` **and** `build` (the homepage and product pages prerender from it).
 
@@ -53,7 +57,7 @@ App Router app in `src/` with `@/*` → `src/*`.
   - Migrations are generated SQL in `drizzle/`. Change the schema, run `db:generate`, review the SQL, then commit it. Don't use `drizzle-kit push`.
   - `src/db/index.ts` is the app's `server-only` client. Scripts use `createDb()` from `src/db/client.ts`. The seed data lives in `src/db/seed-data.ts`.
   - `src/lib/catalog.ts` is the server-only query layer (`getProducts`, `getProductBySlug`, `getNewArrivals`, `getBestSellers`, `getProductsBySlugs`), wrapped in React `cache()`. It maps rows to `Product` from `src/lib/types.ts`: `sizes`, `soldOutSizes` (quantity 0) and `stock` (the sum) are derived from `product_stock`. Client components import types from `@/lib/types`, never from `catalog`.
-  - Merchandising copy that isn't in the DB (hero, editorial, collections, the homepage `categoryTiles` rail, colour filter groups) lives in `src/lib/content.ts`. Curated lists reference products by **slug**.
+  - Merchandising copy that isn't in the DB (hero, editorial, collections, the homepage `categoryTiles` rail, `authImagery` for the sign-in/up pages, colour filter groups) lives in `src/lib/content.ts`. Curated lists reference products by **slug**.
 - **Homepage:**
   - Homepage sections live in `src/app/(shop)/_components/`, a private folder so they aren't routes. `NewArrivals`, `BestSellers` and `EditorialBanner` are async Server Components that query the DB. The page uses `revalidate = 60`.
   - `ProductCard` (in `src/components/product/`) is shared between sections.
@@ -73,8 +77,19 @@ App Router app in `src/` with `@/*` → `src/*`.
   - `categoryHref()` in `src/lib/listing.ts` links a product's category to its collection, or to a filtered department listing when no collection exists.
 - **Shared building blocks:** `Breadcrumb` and `SectionHeader` (`src/components/layout/`) and `Disclosure` (`src/components/ui/`, a native `<details>`) are used across the homepage, listings and product pages. Service copy (shipping, returns) lives in `siteConfig.service`.
 - **Class names:** combine conditional or conflicting Tailwind classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge).
-- Components are Server Components unless they need interactivity (currently `FilterDrawer`, `SortSelect` and `PurchaseOptions`). Add `"use client"` only where needed.
+- **Authentication (Better Auth 1.7, email/password only):**
+  - Tables `users` (with `role`: `customer` | `admin`, CHECK-constrained, default `customer`), `sessions`, `accounts` (holds the password hash) and `verifications` are hand-written in `src/db/schema.ts` to Better Auth's core schema, and mapped to its models in `src/lib/auth.ts`. They have RLS enabled with no policies, so Supabase's Data API can't read them. The app connects as the owner and is unaffected. Don't use `npx auth generate`, because it can't import the `server-only` config.
+  - `src/lib/auth.ts` (server-only) is the Better Auth instance. It shares the app's Drizzle pool, uses rolling 30-day DB sessions with no cookie cache (so sign-out and role changes apply immediately), and puts `nextCookies()` last. `role` is an `additionalField` with `input: false`, so sign-up can't set it.
+  - The handler is `src/app/api/auth/[...all]/route.ts`.
+  - **Sign-in and sign-up must go through `authClient` (`src/lib/auth-client.ts`)**, which posts to `/api/auth`. Better Auth applies rate limiting and origin checks only to HTTP requests, not to server-side `auth.api.*` calls. Sign-out is a server action (`src/app/(shop)/account/actions.ts`).
+  - **Protect every page and server action with `requireUser(returnTo)` / `requireAdmin()` from `src/lib/session.ts`** (the DAL, which validates against the DB once per request via `cache()`). Never protect in a layout, because layouts don't re-run on client navigation. `src/proxy.ts` only redirects requests to `/account` and `/admin` that have no session cookie. That redirect is a UX shortcut, not security.
+  - Non-admins get `notFound()` on admin routes (`forbidden()` is still experimental in Next 16).
+  - Untrusted `?next=` values go through `safeRedirect()` (`src/lib/redirect.ts`).
+  - **The shared header must not read the session.** Doing so would make every static storefront page dynamic. The account icon just links to `/account`.
+  - Routes: `/sign-in` and `/sign-up` (`(shop)/(auth)/`, sharing `AuthPage` and `AuthForm`), `/account` and `/account/details` (`(shop)/account/`) and `/admin` (the `(admin)` route group, with its own shell).
+  - **Account area:** `account/layout.tsx` owns the "My account" `<h1>`, the breadcrumb and `AccountNav`. `AccountNav` is underlined tabs on phones and a sticky sidebar from `md` up, with sign-out last. To add a section, add it to `accountNav` in `account/_components/account-nav.tsx`, start the page at `<h2>`, and call `requireUser()` in it. `DetailList` (with `formatDate`) renders label/value rows. Account details are read-only, and there is no order history yet.
+- Components are Server Components unless they need interactivity (currently `FilterDrawer`, `SortSelect`, `PurchaseOptions` and `AuthForm`). Add `"use client"` only where needed.
 
 ## Scope
 
-The project is intentionally minimal. The database covers only products, categories and per-size stock. Authentication, carts, orders, payments, wishlists, reviews, warehouses, product variants and admin features have not been built yet. Don't add them unless asked. The nav links and cart icon are placeholders.
+The project is intentionally minimal. The database covers products, categories, per-size stock and email/password auth (sign up, sign in, sign out, a customer `/account` page and a placeholder `/admin`). Social login, password reset, email verification, 2FA, account editing, carts, orders, payments, wishlists, reviews, warehouses, product variants and real admin features have not been built yet. Don't add them unless asked. The nav links and cart icon are placeholders.

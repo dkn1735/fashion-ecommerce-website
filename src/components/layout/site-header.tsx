@@ -39,18 +39,21 @@ export function SiteHeader() {
           <NavLinks className="gap-6" />
         </nav>
 
-        {/* Account and cart are placeholders until they are built. */}
+        {/* The cart is a placeholder until it is built. The account link
+            doesn't read the session (that would make every page dynamic);
+            signed-out visitors are sent on to /sign-in. */}
         <div className="-mr-2 flex items-center">
           <Link href="/search" aria-label="Search" className={icon}>
             <Search className="size-5!" strokeWidth={1.75} />
           </Link>
-          <span
+          <Link
+            href="/account"
             aria-label="Account"
-            role="img"
-            className={cn(icon, "hidden sm:inline-flex")}
+            prefetch={false}
+            className={icon}
           >
             <User className="size-5!" strokeWidth={1.75} />
-          </span>
+          </Link>
           <span aria-label="Cart" role="img" className={icon}>
             <ShoppingBag className="size-5!" strokeWidth={1.75} />
           </span>
