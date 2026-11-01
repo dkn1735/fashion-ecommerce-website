@@ -12,42 +12,47 @@ import { Badge } from "@/components/ui/badge";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Price } from "@/components/ui/price";
 import { siteConfig } from "@/config/site";
-import { getProductBySlug, products, type Product } from "@/lib/catalog";
+import { getProductBySlug, getProducts } from "@/lib/catalog";
 import { categoryHref, getRelatedProducts } from "@/lib/listing";
+import type { Product } from "@/lib/types";
 
 import { PurchaseOptions } from "../_components/purchase-options";
 
-/** Every sample product is prerendered; unknown slugs 404. */
-export const dynamicParams = false;
+/** Refresh prices and stock at most once a minute. */
+export const revalidate = 60;
 
-export function generateStaticParams() {
-  return products.map((product) => ({ slug: product.slug }));
+/**
+ * Every product in the database is prerendered at build time. Products added
+ * later render on first request; unknown slugs 404.
+ */
+export async function generateStaticParams() {
+  return (await getProducts()).map((product) => ({ slug: product.slug }));
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/products/[slug]">): Promise<Metadata> {
-  const product = getProductBySlug((await params).slug);
+  const product = await getProductBySlug((await params).slug);
   if (!product) return {};
   return { title: product.name, description: product.description };
 }
 
 /** Fit and care notes by product type. */
 function careNotes(product: Product): string[] {
-  switch (product.category) {
-    case "Bags":
-    case "Accessories":
-    case "Jewellery":
+  switch (product.category.slug) {
+    case "bags":
+    case "accessories":
+    case "jewellery":
       return [
         "Wipe clean with a soft, dry cloth",
         "Store in the dust bag provided",
       ];
-    case "Outerwear":
+    case "outerwear":
       if (product.material.includes("leather")) {
         return ["Specialist leather clean only", "Store on a padded hanger"];
       }
       return ["Machine wash cold, inside out", "Do not tumble dry"];
-    case "Tailoring":
+    case "tailoring":
       return ["Dry clean only", "Steam to refresh between wears"];
     default:
       return ["Machine wash at 30°C", "Reshape and dry flat"];
@@ -57,10 +62,10 @@ function careNotes(product: Product): string[] {
 export default async function ProductPage({
   params,
 }: PageProps<"/products/[slug]">) {
-  const product = getProductBySlug((await params).slug);
+  const product = await getProductBySlug((await params).slug);
   if (!product) notFound();
 
-  const related = getRelatedProducts(product);
+  const related = await getRelatedProducts(product);
   const soldOut = product.stock <= 0;
   const categoryLink = categoryHref(product);
 
@@ -71,7 +76,7 @@ export default async function ProductPage({
           className="pt-4"
           items={[
             { label: "Home", href: "/" },
-            { label: product.category, href: categoryLink },
+            { label: product.category.name, href: categoryLink },
             { label: product.name },
           ]}
         />
@@ -96,7 +101,7 @@ export default async function ProductPage({
         <div className="flex flex-col sm:col-span-6 md:col-span-5 lg:max-w-md">
           <div className="flex items-center gap-2">
             <Link href={categoryLink} className="text-xs link text-muted">
-              {product.category}
+              {product.category.name}
             </Link>
             {product.badge && !soldOut && (
               <Badge tone={product.badge === "New" ? "ink" : "neutral"}>
@@ -152,7 +157,7 @@ export default async function ProductPage({
                   </ul>
                 </dd>
                 <dt className="text-muted">Product code</dt>
-                <dd className="tabular-nums">{product.id.toUpperCase()}</dd>
+                <dd className="tabular-nums">{product.code}</dd>
               </dl>
             </Disclosure>
             <Disclosure label="Delivery & returns">
@@ -180,7 +185,7 @@ export default async function ProductPage({
             id="related-heading"
             title="You may also like"
             href={categoryLink}
-            linkLabel={`More ${product.category.toLowerCase()}`}
+            linkLabel={`More ${product.category.name.toLowerCase()}`}
           />
           <ul className="grid grid-cols-2 gap-x-2 gap-y-8 sm:gap-x-3 md:grid-cols-4 md:gap-x-4">
             {related.map((item) => (

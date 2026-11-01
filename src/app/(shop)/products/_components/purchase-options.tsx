@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { Swatch } from "@/lib/catalog";
+import type { Swatch } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type PurchaseOptionsProps = {

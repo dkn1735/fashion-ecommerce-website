@@ -1,4 +1,4 @@
-import { getStockState, type Product } from "@/lib/catalog";
+import { getStockState, type Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One-line availability: green dot in stock, ink when low, grey when sold out. */

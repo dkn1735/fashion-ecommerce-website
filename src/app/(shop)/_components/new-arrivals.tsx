@@ -2,11 +2,13 @@ import Link from "next/link";
 
 import { ProductCard } from "@/components/product/product-card";
 import { buttonVariants } from "@/components/ui/button";
-import { newArrivals } from "@/lib/catalog";
+import { getNewArrivals } from "@/lib/catalog";
 
 import { SectionHeader } from "@/components/layout/section-header";
 
-export function NewArrivals() {
+export async function NewArrivals() {
+  const newArrivals = await getNewArrivals();
+
   return (
     <section
       aria-labelledby="new-arrivals-heading"

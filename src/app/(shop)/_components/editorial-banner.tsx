@@ -3,10 +3,11 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
-import { editorial, getProduct } from "@/lib/catalog";
+import { getProductsBySlugs } from "@/lib/catalog";
+import { editorial } from "@/lib/content";
 
-export function EditorialBanner() {
-  const look = editorial.look.map(getProduct);
+export async function EditorialBanner() {
+  const look = await getProductsBySlugs(editorial.look);
 
   return (
     <section aria-labelledby="editorial-heading" className="bg-surface-warm">

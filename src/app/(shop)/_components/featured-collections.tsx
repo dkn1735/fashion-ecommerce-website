@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { collections } from "@/lib/catalog";
+import { collections } from "@/lib/content";
 import { cn } from "@/lib/utils";
 
 import { SectionHeader } from "@/components/layout/section-header";

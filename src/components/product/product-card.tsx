@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Price } from "@/components/ui/price";
-import type { Product } from "@/lib/catalog";
+import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Matches `grid-products` columns: 2 → 3 → 4 → 5 → 6. */

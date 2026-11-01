@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
-import { hero } from "@/lib/catalog";
+import { hero } from "@/lib/content";
 
 export function Hero() {
   const [primary, secondary] = hero.images;

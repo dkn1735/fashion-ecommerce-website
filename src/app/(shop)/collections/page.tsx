@@ -4,16 +4,16 @@ import { getListing } from "@/lib/listing";
 
 import { ProductListing } from "./_components/product-listing";
 
-const listing = getListing("all")!;
-
-export const metadata: Metadata = {
-  title: listing.title,
-  description: listing.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const listing = (await getListing("all"))!;
+  return { title: listing.title, description: listing.description };
+}
 
 export default async function AllProductsPage({
   searchParams,
 }: PageProps<"/collections">) {
+  const listing = (await getListing("all"))!;
+
   return (
     <ProductListing
       listing={listing}

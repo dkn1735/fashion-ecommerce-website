@@ -1,9 +1,11 @@
 import { ProductCard } from "@/components/product/product-card";
-import { bestSellers } from "@/lib/catalog";
+import { getBestSellers } from "@/lib/catalog";
 
 import { SectionHeader } from "@/components/layout/section-header";
 
-export function BestSellers() {
+export async function BestSellers() {
+  const bestSellers = await getBestSellers(8);
+
   return (
     <section
       aria-labelledby="best-sellers-heading"

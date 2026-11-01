@@ -15,7 +15,18 @@ npm run lint           # ESLint (next core-web-vitals + typescript configs)
 npm run typecheck      # next typegen && tsc --noEmit
 npm run format         # Prettier write (with Tailwind class sorting)
 npm run format:check
+
+npm run db:generate    # drizzle-kit generate: new SQL migration from src/db/schema.ts
+npm run db:migrate     # apply pending migrations
+npm run db:seed        # reset products/categories/stock to the sample catalogue (idempotent)
+npm run db:studio      # browse/edit data in Drizzle Studio
 ```
+
+The database is hosted on Supabase (project `tguyakqcniglxafacrrs`, region `eu-central-1`). First-time setup: set `DATABASE_URL` in `.env` (format in `.env.example`), then run `npm run db:migrate` and `npm run db:seed`. `DATABASE_URL` must point at a migrated, seeded database for `dev` **and** `build` (the homepage and product pages prerender from it).
+
+- Use the **session pooler** URL (`postgresql://postgres.tguyakqcniglxafacrrs:<password>@aws-1-eu-central-1.pooler.supabase.com:5432/postgres?uselibpqcompat=true&sslmode=require`), not the direct `db.<ref>.supabase.co` host. The direct host is IPv6-only and fails with `getaddrinfo ENOTFOUND` on IPv4-only networks.
+- Keep `uselibpqcompat=true&sslmode=require`. A plain `sslmode=require` makes `pg` 8.x verify Supabase's private CA and fail with "self-signed certificate in certificate chain".
+- The pool in `src/db/client.ts` is capped at 3 connections because the session pooler has a low connection limit and `next build` opens one pool per worker.
 
 There is no test framework yet.
 
@@ -37,23 +48,28 @@ App Router app in `src/` with `@/*` → `src/*`.
   - The custom utilities are `container-page` / `container-wide` / `container-prose` (responsive gutters built in), `grid-products`, `text-label`, `link` and `scrollbar-none`, plus `aspect-product` (3:4), `rounded-xs` (2px) and `h-(--header-height)`.
   - The base layer sets the default border colour (a bare `border` uses `line`) and a global `:focus-visible` outline.
 - **UI primitives** live in `src/components/ui/`: `Button`, `Badge` and `Price`. Use `buttonVariants()` to style a `next/link` `<Link>` as a button. Buttons are square (`rounded-none`). `Price` takes amounts in minor units (cents).
-- **Homepage and data:**
-  - Homepage sections live in `src/app/(shop)/_components/`, a private folder so they aren't routes.
+- **Database (PostgreSQL + Drizzle ORM 0.45, `pg` driver):**
+  - Schema in `src/db/schema.ts` with `casing: "snake_case"`: `categories`, `products` (FK `category_id`, `ON DELETE RESTRICT`) and `product_stock` (one row per product and size, composite PK, `ON DELETE CASCADE`). Prices are integer cents (`price_cents`, nullable `compare_at_cents`) with CHECK constraints. There are no variants: colours are a display-only `jsonb` swatch list.
+  - Migrations are generated SQL in `drizzle/`. Change the schema, run `db:generate`, review the SQL, then commit it. Don't use `drizzle-kit push`.
+  - `src/db/index.ts` is the app's `server-only` client. Scripts use `createDb()` from `src/db/client.ts`. The seed data lives in `src/db/seed-data.ts`.
+  - `src/lib/catalog.ts` is the server-only query layer (`getProducts`, `getProductBySlug`, `getNewArrivals`, `getBestSellers`, `getProductsBySlugs`), wrapped in React `cache()`. It maps rows to `Product` from `src/lib/types.ts`: `sizes`, `soldOutSizes` (quantity 0) and `stock` (the sum) are derived from `product_stock`. Client components import types from `@/lib/types`, never from `catalog`.
+  - Merchandising copy that isn't in the DB (hero, editorial, collections, the homepage `categoryTiles` rail, colour filter groups) lives in `src/lib/content.ts`. Curated lists reference products by **slug**.
+- **Homepage:**
+  - Homepage sections live in `src/app/(shop)/_components/`, a private folder so they aren't routes. `NewArrivals`, `BestSellers` and `EditorialBanner` are async Server Components that query the DB. The page uses `revalidate = 60`.
   - `ProductCard` (in `src/components/product/`) is shared between sections.
-  - All content comes from sample data in `src/lib/catalog.ts` (products, collections, categories, hero/editorial copy) until a real data source exists.
   - Remote images are allowed only from `images.unsplash.com` (`images.remotePatterns` in `next.config.ts`).
   - Next 16 uses `preload`, not `priority`, on `next/image`.
   - Horizontal rails that bleed to the screen edge (`-mx-*` + `px-*`) also need matching `scroll-px-*`, or scroll snapping pulls the first item flush to the edge.
 - **Product listings:** `/collections` (all products) and `/collections/[slug]` share `ProductListing` in `src/app/(shop)/collections/_components/`.
-  - The collections themselves (titles, which products, campaign images) are defined in `src/lib/listing.ts`. An unknown slug returns 404.
+  - The collections themselves (titles, campaign images, and a `select(products)` function choosing which products) are defined in `src/lib/listing.ts`. `getListing()` is async: it loads all products and filters, facets and sorts them in memory, which is fine at this catalogue size. An unknown slug returns 404.
   - Filters and sort live in the URL (`?color=black,blue&size=m&sort=price-asc`), so filtered views are shareable. Both routes read `searchParams` and render dynamically.
   - Filter options are plain server-rendered links (`scroll={false}`, `replace`, `prefetch={false}`) inside the `FilterDrawer` client dialog, which stays open while filters change.
   - The toolbar is intentionally not sticky (cards scrolling under it looked clipped).
   - The listing grid is deliberately larger than `grid-products` (2/3/4/4/5 columns) so photography leads.
-- **Product pages:** `/products/[slug]` is prerendered for every sample product (`generateStaticParams`, `dynamicParams = false`).
+- **Product pages:** `/products/[slug]` is prerendered for every product in the DB at build time (`generateStaticParams`) with `revalidate = 60`. Products added later render on first request, and unknown slugs 404.
   - It sits in `container-page` (not `container-wide`) so the photo stays in view on wide screens.
   - `PurchaseOptions` (colour/size radios, add to bag) is the only client component. The bag doesn't exist yet, so adding only shows a confirmation.
-  - Stock is `product.stock` plus optional `soldOutSizes`. `getStockState()` in the catalog treats 5 or fewer as low stock. `ProductCard` shows a "Sold out" badge.
+  - Stock is `product.stock` plus `soldOutSizes`, both derived from `product_stock`. `getStockState()` in `src/lib/types.ts` treats 5 or fewer as low stock. `ProductCard` shows a "Sold out" badge.
   - `categoryHref()` in `src/lib/listing.ts` links a product's category to its collection, or to a filtered department listing when no collection exists.
 - **Shared building blocks:** `Breadcrumb` and `SectionHeader` (`src/components/layout/`) and `Disclosure` (`src/components/ui/`, a native `<details>`) are used across the homepage, listings and product pages. Service copy (shipping, returns) lives in `siteConfig.service`.
 - **Class names:** combine conditional or conflicting Tailwind classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge).
@@ -61,4 +77,4 @@ App Router app in `src/` with `@/*` → `src/*`.
 
 ## Scope
 
-The project is intentionally minimal. Authentication, database schemas, payments and admin features have not been built yet. Don't add them unless asked. The nav links and cart icon are placeholders.
+The project is intentionally minimal. The database covers only products, categories and per-size stock. Authentication, carts, orders, payments, wishlists, reviews, warehouses, product variants and admin features have not been built yet. Don't add them unless asked. The nav links and cart icon are placeholders.

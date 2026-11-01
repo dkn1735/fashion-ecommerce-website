@@ -5,6 +5,9 @@ import { FeaturedCollections } from "./_components/featured-collections";
 import { Hero } from "./_components/hero";
 import { NewArrivals } from "./_components/new-arrivals";
 
+/** Prerendered from the database and refreshed at most once a minute. */
+export const revalidate = 60;
+
 export default function HomePage() {
   return (
     <>

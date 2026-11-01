@@ -1,20 +1,18 @@
 /**
  * Product listing logic: which products a collection page shows, and the
- * URL-driven filters and sort applied on top. Pure functions so the page can
- * stay a Server Component and every filtered view is a shareable link.
+ * URL-driven filters and sort applied on top. Listings select from the
+ * products loaded by `getProducts()`; filtering and sort are pure functions
+ * so every filtered view is a shareable link.
  */
 
+import { getProducts } from "@/lib/catalog";
 import {
-  bestSellerIds,
   collections,
   colorFamilies,
   editorial,
   getColorFamilies,
-  newArrivals,
-  products,
-  type ImageAsset,
-  type Product,
-} from "@/lib/catalog";
+} from "@/lib/content";
+import type { ImageAsset, Product } from "@/lib/types";
 
 /* ------------------------------------------------------------------ */
 /* Collections                                                         */
@@ -29,100 +27,140 @@ export type Listing = {
   products: Product[];
 };
 
-/** Default order for generated listings: best sellers first, then newest. */
-const featured = (items: Product[]) => {
-  const rank = (product: Product) => {
-    const index = bestSellerIds.indexOf(product.id);
-    return index === -1 ? Infinity : index;
-  };
-  // Infinity - Infinity is NaN, so fall back to the incoming (newest) order.
-  return [...items].sort((a, b) => rank(a) - rank(b) || 0);
+type ListingDefinition = Omit<Listing, "products"> & {
+  /** Picks this listing's products, in "recommended" order, from all products (newest first). */
+  select: (products: Product[]) => Product[];
 };
 
-const byCategory = (...names: string[]) =>
-  featured(products.filter((product) => names.includes(product.category)));
+/** Default order for generated listings: best sellers first, then newest. */
+const featured = (items: Product[]) =>
+  // Stable sort: unranked products keep the incoming (newest) order.
+  [...items].sort(
+    (a, b) =>
+      (a.bestSellerRank ?? Infinity) - (b.bestSellerRank ?? Infinity) || 0,
+  );
 
-const byIds = (ids: string[]) =>
-  ids.map((id) => products.find((product) => product.id === id)!);
+const byCategory =
+  (...slugs: string[]) =>
+  (products: Product[]) =>
+    featured(
+      products.filter((product) => slugs.includes(product.category.slug)),
+    );
 
-const collection = (slug: string) =>
-  collections.find((item) => item.slug === slug)!;
+/** Curated order; slugs missing from the database are skipped. */
+const bySlugs = (slugs: string[]) => (products: Product[]) =>
+  slugs.flatMap((slug) => products.filter((product) => product.slug === slug));
 
-const forWomen = featured(products.filter((item) => item.department !== "men"));
-const forMen = featured(products.filter((item) => item.department !== "women"));
+const collection = (slug: string) => {
+  const { title, description, image } = collections.find(
+    (item) => item.slug === slug,
+  )!;
+  return { slug, title, description, image };
+};
 
-const listings: Listing[] = [
+const forWomen = (products: Product[]) =>
+  featured(products.filter((item) => item.department !== "men"));
+const forMen = (products: Product[]) =>
+  featured(products.filter((item) => item.department !== "women"));
+
+const listingDefinitions: ListingDefinition[] = [
   {
     slug: "all",
     title: "Shop all",
     description:
       "Every piece in the store, from first layers to finishing touches.",
-    products: featured(products),
+    select: featured,
   },
   {
     slug: "new",
     title: "New in",
     description: "The latest arrivals, added every week.",
-    products: newArrivals,
+    select: (products) => products.slice(0, 12),
   },
   {
     slug: "best-sellers",
     title: "Best sellers",
     description: "The pieces our customers come back for.",
-    products: byIds(bestSellerIds),
+    select: (products) =>
+      products
+        .filter((item) => item.bestSellerRank !== undefined)
+        .sort((a, b) => a.bestSellerRank! - b.bestSellerRank!),
   },
   {
     slug: "sale",
     title: "Sale",
     description: "Reduced prices on selected styles, while sizes last.",
-    products: featured(products.filter((item) => item.compareAt !== undefined)),
+    select: (products) =>
+      featured(products.filter((item) => item.compareAt !== undefined)),
   },
-  { slug: "women", title: "Women", products: forWomen },
-  { slug: "men", title: "Men", products: forMen },
-  { slug: "dresses", title: "Dresses", products: byCategory("Dresses") },
-  { slug: "tops", title: "Tops & tees", products: byCategory("Tops") },
-  { slug: "outerwear", title: "Outerwear", products: byCategory("Outerwear") },
-  { slug: "denim", title: "Denim", products: byCategory("Denim") },
-  { slug: "knitwear", title: "Knitwear", products: byCategory("Knitwear") },
-  { slug: "bags", title: "Bags", products: byCategory("Bags") },
+  { slug: "women", title: "Women", select: forWomen },
+  { slug: "men", title: "Men", select: forMen },
+  { slug: "dresses", title: "Dresses", select: byCategory("dresses") },
+  { slug: "tops", title: "Tops & tees", select: byCategory("tops") },
+  { slug: "outerwear", title: "Outerwear", select: byCategory("outerwear") },
+  { slug: "denim", title: "Denim", select: byCategory("denim") },
+  { slug: "knitwear", title: "Knitwear", select: byCategory("knitwear") },
+  { slug: "bags", title: "Bags", select: byCategory("bags") },
   {
     slug: "accessories",
     title: "Accessories",
-    products: byCategory("Accessories", "Bags", "Jewellery"),
+    select: byCategory("accessories", "bags", "jewellery"),
   },
-  {
-    ...collection("menswear"),
-    products: forMen,
-  },
+  { ...collection("menswear"), select: forMen },
   {
     ...collection("city-edit"),
-    products: byIds([
-      "p22",
-      "p04",
-      "p17",
-      "p13",
-      "p08",
-      "p25",
-      "p21",
-      "p11",
-      "p14",
+    select: bySlugs([
+      "oversized-utility-jacket",
+      "suede-touch-bomber",
+      "pull-on-wide-leg-trouser",
+      "distressed-straight-jean",
+      "patent-top-handle-bag",
+      "leather-moto-jacket",
+      "sheer-mesh-top",
+      "minimal-silicone-watch",
+      "tailored-two-piece-suit",
     ]),
   },
   {
     ...collection("off-duty"),
-    products: byIds(["p06", "p10", "p20", "p16", "p03", "p09", "p19", "p24"]),
+    select: bySlugs([
+      "utility-cargo-jogger",
+      "oversized-crew-sweatshirt",
+      "washed-cotton-sweatshirt",
+      "hand-graphic-tee",
+      "essential-crew-tee",
+      "everyday-canvas-backpack",
+      "striped-wide-leg-pant",
+      "heavyweight-logo-tee",
+    ]),
   },
   {
     slug: "layering",
     title: editorial.eyebrow,
     description: editorial.description,
     image: editorial.image,
-    products: byIds(["p04", "p01", "p13", "p10", "p22", "p20", "p18", "p05"]),
+    select: bySlugs([
+      "suede-touch-bomber",
+      "fringe-crochet-poncho",
+      "distressed-straight-jean",
+      "oversized-crew-sweatshirt",
+      "oversized-utility-jacket",
+      "washed-cotton-sweatshirt",
+      "cotton-chore-jacket",
+      "classic-leather-biker",
+    ]),
   },
 ];
 
-export function getListing(slug: string) {
-  return listings.find((listing) => listing.slug === slug);
+const listingSlugs = new Set(listingDefinitions.map((listing) => listing.slug));
+
+export async function getListing(slug: string): Promise<Listing | undefined> {
+  const definition = listingDefinitions.find(
+    (listing) => listing.slug === slug,
+  );
+  if (!definition) return undefined;
+  const { select, ...listing } = definition;
+  return { ...listing, products: select(await getProducts()) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -193,7 +231,7 @@ export function parseFilters(params: SearchParams): Filters {
 function valuesFor(product: Product, facet: FacetKey): string[] {
   switch (facet) {
     case "category":
-      return [slugify(product.category)];
+      return [product.category.slug];
     case "color":
       return getColorFamilies(product);
     case "size":
@@ -219,11 +257,12 @@ function matches(product: Product, filters: Filters, except?: FacetKey) {
 }
 
 function sortProducts(items: Product[], sort: SortKey) {
-  const order = (product: Product) => products.indexOf(product);
   const sorted = [...items];
   switch (sort) {
     case "newest":
-      return sorted.sort((a, b) => order(a) - order(b));
+      return sorted.sort(
+        (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id - b.id,
+      );
     case "price-asc":
       return sorted.sort((a, b) => a.price - b.price);
     case "price-desc":
@@ -286,9 +325,13 @@ export function getFacets(items: Product[], filters: Filters): Facet[] {
   const present = (facet: FacetKey) =>
     new Set(items.flatMap((product) => valuesFor(product, facet)));
 
-  const categories = [...new Set(items.map((product) => product.category))]
-    .sort()
-    .map((name) => option("category", slugify(name), name));
+  const categories = [
+    ...new Map(
+      items.map((product) => [product.category.slug, product.category]),
+    ).values(),
+  ]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((category) => option("category", category.slug, category.name));
 
   const colors = colorFamilies
     .filter((family) => present("color").has(family.value))
@@ -376,8 +419,8 @@ export function activeFilterCount(filters: Filters) {
  * to that category (e.g. /collections/women?category=trousers).
  */
 export function categoryHref(product: Product) {
-  const category = slugify(product.category);
-  if (getListing(category)) return `/collections/${category}`;
+  const category = product.category.slug;
+  if (listingSlugs.has(category)) return `/collections/${category}`;
   const base =
     product.department === "unisex"
       ? "/collections"
@@ -386,14 +429,14 @@ export function categoryHref(product: Product) {
 }
 
 /** Same category first, then the same department; never the product itself. */
-export function getRelatedProducts(product: Product, limit = 4) {
-  const others = products.filter((item) => item.id !== product.id);
+export async function getRelatedProducts(product: Product, limit = 4) {
+  const others = (await getProducts()).filter((item) => item.id !== product.id);
   const sameCategory = others.filter(
-    (item) => item.category === product.category,
+    (item) => item.category.slug === product.category.slug,
   );
   const sameDepartment = others.filter(
     (item) =>
-      item.category !== product.category &&
+      item.category.slug !== product.category.slug &&
       (item.department === product.department ||
         item.department === "unisex" ||
         product.department === "unisex"),
