@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 
+import { Disclosure } from "@/components/ui/disclosure";
 import type { Facet, FacetOption, Filters } from "@/lib/listing";
 import { toggleHref } from "@/lib/listing";
 import { cn } from "@/lib/utils";
@@ -16,33 +17,6 @@ type FilterGroupsProps = {
 
 /** Filter links share these props: no scroll jump, no history spam, no prefetch storm. */
 const linkProps = { scroll: false, replace: true, prefetch: false } as const;
-
-function Group({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <details
-      open
-      className={cn("group/details border-b py-1 last:border-b-0", className)}
-    >
-      <summary className="flex h-12 cursor-pointer list-none items-center justify-between font-bold [&::-webkit-details-marker]:hidden">
-        {label}
-        <ChevronDown
-          className="size-4 transition-transform group-open/details:rotate-180"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-      </summary>
-      <div className="pb-4">{children}</div>
-    </details>
-  );
-}
 
 /** A selectable option: a link while it can change the results, inert text when it can't. */
 function OptionLink({
@@ -88,7 +62,7 @@ export function FilterGroups({
 }: FilterGroupsProps) {
   return (
     <>
-      <Group label="Sort by" className="sm:hidden">
+      <Disclosure label="Sort by" defaultOpen className="sm:hidden">
         <ul>
           {sort.map((option) => (
             <li key={option.value}>
@@ -106,7 +80,7 @@ export function FilterGroups({
             </li>
           ))}
         </ul>
-      </Group>
+      </Disclosure>
 
       {facets.map((facet) => {
         const href = (option: FacetOption) =>
@@ -120,7 +94,12 @@ export function FilterGroups({
 
         if (facet.key === "size") {
           return (
-            <Group key={facet.key} label={facet.label}>
+            <Disclosure
+              key={facet.key}
+              label={facet.label}
+              defaultOpen
+              className="last:border-b-0"
+            >
               <ul className="grid grid-cols-4 gap-2">
                 {facet.options.map((option) => (
                   <li key={option.value}>
@@ -142,12 +121,17 @@ export function FilterGroups({
                   </li>
                 ))}
               </ul>
-            </Group>
+            </Disclosure>
           );
         }
 
         return (
-          <Group key={facet.key} label={facet.label}>
+          <Disclosure
+            key={facet.key}
+            label={facet.label}
+            defaultOpen
+            className="last:border-b-0"
+          >
             <ul
               className={cn(
                 facet.key === "color" && "grid grid-cols-2 gap-x-4",
@@ -200,7 +184,7 @@ export function FilterGroups({
                 </li>
               ))}
             </ul>
-          </Group>
+          </Disclosure>
         );
       })}
     </>

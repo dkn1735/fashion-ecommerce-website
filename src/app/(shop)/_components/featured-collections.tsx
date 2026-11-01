@@ -4,7 +4,7 @@ import Link from "next/link";
 import { collections } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-import { SectionHeader } from "./section-header";
+import { SectionHeader } from "@/components/layout/section-header";
 
 export function FeaturedCollections() {
   return (

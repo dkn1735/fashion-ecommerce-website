@@ -50,8 +50,14 @@ App Router app in `src/` with `@/*` → `src/*`.
   - Filter options are plain server-rendered links (`scroll={false}`, `replace`, `prefetch={false}`) inside the `FilterDrawer` client dialog, which stays open while filters change.
   - The toolbar is intentionally not sticky (cards scrolling under it looked clipped).
   - The listing grid is deliberately larger than `grid-products` (2/3/4/4/5 columns) so photography leads.
+- **Product pages:** `/products/[slug]` is prerendered for every sample product (`generateStaticParams`, `dynamicParams = false`).
+  - It sits in `container-page` (not `container-wide`) so the photo stays in view on wide screens.
+  - `PurchaseOptions` (colour/size radios, add to bag) is the only client component. The bag doesn't exist yet, so adding only shows a confirmation.
+  - Stock is `product.stock` plus optional `soldOutSizes`. `getStockState()` in the catalog treats 5 or fewer as low stock. `ProductCard` shows a "Sold out" badge.
+  - `categoryHref()` in `src/lib/listing.ts` links a product's category to its collection, or to a filtered department listing when no collection exists.
+- **Shared building blocks:** `Breadcrumb` and `SectionHeader` (`src/components/layout/`) and `Disclosure` (`src/components/ui/`, a native `<details>`) are used across the homepage, listings and product pages. Service copy (shipping, returns) lives in `siteConfig.service`.
 - **Class names:** combine conditional or conflicting Tailwind classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge).
-- Components are Server Components unless they need interactivity (currently only `FilterDrawer` and `SortSelect`). Add `"use client"` only where needed.
+- Components are Server Components unless they need interactivity (currently `FilterDrawer`, `SortSelect` and `PurchaseOptions`). Add `"use client"` only where needed.
 
 ## Scope
 

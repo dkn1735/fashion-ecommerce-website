@@ -1,8 +1,13 @@
+const shipping = "Free shipping on orders over $50";
+const returns = "Free 30-day returns";
+
 export const siteConfig = {
   name: "Fashion Store",
   description:
     "Modern wardrobe essentials and seasonal edits, delivered to your door.",
-  announcement: "Free shipping on orders over $50 · Free 30-day returns",
+  announcement: `${shipping} · ${returns}`,
+  /** Service promises repeated on product pages. */
+  service: { shipping, returns },
   nav: [
     { label: "New In", href: "/collections/new" },
     { label: "Women", href: "/collections/women" },

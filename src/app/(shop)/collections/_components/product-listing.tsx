@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { X } from "lucide-react";
 
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { ProductCard } from "@/components/product/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -77,19 +78,10 @@ export function ProductListing({
   return (
     <>
       <div className="container-wide">
-        <nav aria-label="Breadcrumb" className="pt-4 text-xs text-subtle">
-          <ol className="flex items-center gap-1.5">
-            <li>
-              <Link href="/" className="link">
-                Home
-              </Link>
-            </li>
-            <li aria-hidden>/</li>
-            <li aria-current="page" className="text-ink">
-              {listing.title}
-            </li>
-          </ol>
-        </nav>
+        <Breadcrumb
+          className="pt-4"
+          items={[{ label: "Home", href: "/" }, { label: listing.title }]}
+        />
       </div>
 
       {listing.image ? (

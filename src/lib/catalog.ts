@@ -23,6 +23,12 @@ export type Product = {
   colors: Swatch[];
   /** Sizes in the order they should be shown. */
   sizes: string[];
+  /** Sizes listed but currently unavailable. */
+  soldOutSizes?: string[];
+  /** Units available across all sizes; 0 means sold out. */
+  stock: number;
+  description: string;
+  material: string;
   image: ImageAsset;
 };
 
@@ -214,6 +220,167 @@ const LETTER = ["XS", "S", "M", "L", "XL"];
 const WAIST = ["24", "26", "28", "30", "32"];
 const ONE_SIZE = ["One size"];
 
+/** Product page copy and stock, keyed by product id. */
+const productInfo: Record<
+  string,
+  Pick<Product, "description" | "material" | "stock" | "soldOutSizes">
+> = {
+  p01: {
+    description:
+      "An open-knit crochet poncho with a deep V-neck and a swingy fringe hem. Throw it over a tee or a slip dress.",
+    material: "100% cotton",
+    stock: 14,
+  },
+  p02: {
+    description:
+      "A fluttery midi with cap sleeves, a cinched waist and a woven belt that pulls the shape together.",
+    material: "100% viscose",
+    stock: 4,
+    soldOutSizes: ["XS"],
+  },
+  p03: {
+    description:
+      "A heavyweight cotton tee with a clean crew neck and a straight, easy fit. The one you'll reach for first.",
+    material: "100% organic cotton",
+    stock: 120,
+  },
+  p04: {
+    description:
+      "A classic bomber in a soft, brushed suede-effect fabric with ribbed trims and a two-way zip.",
+    material: "100% polyester with a suede-effect finish",
+    stock: 9,
+  },
+  p05: {
+    description:
+      "A timeless biker in supple lambskin with an asymmetric zip, notched lapels and silver-tone hardware.",
+    material: "100% lambskin leather. Lining: 100% viscose",
+    stock: 3,
+    soldOutSizes: ["XS", "XL"],
+  },
+  p06: {
+    description:
+      "Relaxed joggers with patch cargo pockets, an elasticated waist and gathered cuffs.",
+    material: "98% cotton, 2% elastane",
+    stock: 0,
+  },
+  p07: {
+    description:
+      "Round metal frames with tinted UV400 lenses and adjustable nose pads.",
+    material: "Metal frame, polycarbonate lenses",
+    stock: 40,
+  },
+  p08: {
+    description:
+      "A structured top-handle bag in high-shine patent with a polished turn-lock and a detachable strap.",
+    material: "Patent-finish leather",
+    stock: 6,
+  },
+  p09: {
+    description:
+      "A hard-wearing canvas backpack with a padded laptop sleeve and a quick-access front pocket.",
+    material: "Cotton canvas with a water-repellent coating",
+    stock: 22,
+  },
+  p10: {
+    description:
+      "A dropped-shoulder sweatshirt in brushed-back fleece, cut generously for layering.",
+    material: "80% cotton, 20% recycled polyester",
+    stock: 35,
+  },
+  p11: {
+    description:
+      "A clean, numberless dial on a soft silicone strap. Water resistant to 30 metres.",
+    material: "Stainless steel case, silicone strap",
+    stock: 18,
+  },
+  p12: {
+    description:
+      "Statement drops with a deep blue centre stone framed in clear crystals.",
+    material: "Silver-tone brass, glass crystals",
+    stock: 2,
+  },
+  p13: {
+    description:
+      "A straight-leg jean in rigid denim with ripped knees and playful patch details.",
+    material: "100% cotton denim",
+    stock: 11,
+    soldOutSizes: ["24"],
+  },
+  p14: {
+    description:
+      "A slim two-piece in a smooth wool blend: a single-breasted jacket and flat-front trousers.",
+    material: "70% wool, 30% polyester",
+    stock: 7,
+  },
+  p15: {
+    description:
+      "A true wrap dress with a soft V-neck, short sleeves and a fluid midi skirt.",
+    material: "100% viscose",
+    stock: 16,
+  },
+  p16: {
+    description:
+      "A boxy cotton tee with a hand-drawn graphic printed on the front.",
+    material: "100% cotton",
+    stock: 28,
+  },
+  p17: {
+    description:
+      "Soft wide-leg trousers with an elasticated waist and deep side pockets. Smart enough for the office.",
+    material: "65% lyocell, 35% cotton",
+    stock: 5,
+    soldOutSizes: ["L"],
+  },
+  p18: {
+    description:
+      "A workwear chore jacket with three patch pockets and corozo buttons.",
+    material: "100% cotton twill",
+    stock: 13,
+  },
+  p19: {
+    description:
+      "High-rise wide-leg pants in a bold vertical stripe that lengthens the leg.",
+    material: "100% polyester crepe",
+    stock: 8,
+  },
+  p20: {
+    description:
+      "A garment-washed sweatshirt with a lived-in feel and a softly faded colour.",
+    material: "100% cotton",
+    stock: 24,
+  },
+  p21: {
+    description:
+      "A fine mesh top with long sleeves and a close fit. Layer it over a bralette or a slip.",
+    material: "92% polyamide, 8% elastane",
+    stock: 10,
+  },
+  p22: {
+    description:
+      "A roomy cotton utility jacket with four flap pockets, a drawcord waist and a stand collar.",
+    material: "100% cotton",
+    stock: 19,
+  },
+  p23: {
+    description:
+      "A full, floor-sweeping maxi with a tiered skirt that moves beautifully.",
+    material: "100% polyester chiffon. Lining: 100% polyester",
+    stock: 4,
+  },
+  p24: {
+    description:
+      "A dense 240gsm cotton tee with a small chest print and a slightly boxy fit.",
+    material: "100% cotton",
+    stock: 50,
+  },
+  p25: {
+    description:
+      "A cognac leather moto jacket with a tailored body, zip cuffs and a snap-down collar.",
+    material: "100% cowhide leather. Lining: 100% cotton",
+    stock: 1,
+  },
+};
+
 const p = (
   id: string,
   name: string,
@@ -236,7 +403,9 @@ const p = (
   price,
   colors,
   sizes: LETTER,
-  image: img(photo, alt, 900),
+  // Large source: the product page shows this image at up to ~1100px wide.
+  image: img(photo, alt, 1800),
+  ...productInfo[id],
   ...extra,
 });
 
@@ -599,4 +768,17 @@ export function getProduct(id: string): Product {
   const product = products.find((item) => item.id === id);
   if (!product) throw new Error(`Unknown sample product: ${id}`);
   return product;
+}
+
+export function getProductBySlug(slug: string) {
+  return products.find((product) => product.slug === slug);
+}
+
+export type StockState = "in-stock" | "low-stock" | "sold-out";
+
+/** Low stock: 5 or fewer units left. */
+export function getStockState(product: Product): StockState {
+  if (product.stock <= 0) return "sold-out";
+  if (product.stock <= 5) return "low-stock";
+  return "in-stock";
 }

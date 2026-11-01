@@ -31,6 +31,8 @@ export function ProductCard({
 }: ProductCardProps) {
   const swatches = product.colors.slice(0, MAX_SWATCHES);
   const extraColors = product.colors.length - swatches.length;
+  // Availability outranks merchandising badges.
+  const badge = product.stock <= 0 ? "Sold out" : product.badge;
 
   return (
     <article className={cn("group relative flex flex-col gap-2.5", className)}>
@@ -50,16 +52,16 @@ export function ProductCard({
             {rank}
           </span>
         ) : (
-          product.badge && (
+          badge && (
             <Badge
-              tone={product.badge === "New" ? "ink" : "neutral"}
+              tone={badge === "New" ? "ink" : "neutral"}
               className={cn(
                 "absolute top-2 left-2",
                 // White, not surface grey: stays legible on light photos.
-                product.badge !== "New" && "bg-white",
+                badge !== "New" && "bg-white",
               )}
             >
-              {product.badge}
+              {badge}
             </Badge>
           )
         )}

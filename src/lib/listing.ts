@@ -365,3 +365,38 @@ export function clearHref(pathname: string, filters: Filters) {
 export function activeFilterCount(filters: Filters) {
   return FACETS.reduce((total, facet) => total + filters[facet].length, 0);
 }
+
+/* ------------------------------------------------------------------ */
+/* Product page helpers                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Where a product's category lives: its own collection when one exists
+ * (e.g. /collections/dresses), otherwise the department listing filtered
+ * to that category (e.g. /collections/women?category=trousers).
+ */
+export function categoryHref(product: Product) {
+  const category = slugify(product.category);
+  if (getListing(category)) return `/collections/${category}`;
+  const base =
+    product.department === "unisex"
+      ? "/collections"
+      : `/collections/${product.department}`;
+  return `${base}?category=${category}`;
+}
+
+/** Same category first, then the same department; never the product itself. */
+export function getRelatedProducts(product: Product, limit = 4) {
+  const others = products.filter((item) => item.id !== product.id);
+  const sameCategory = others.filter(
+    (item) => item.category === product.category,
+  );
+  const sameDepartment = others.filter(
+    (item) =>
+      item.category !== product.category &&
+      (item.department === product.department ||
+        item.department === "unisex" ||
+        product.department === "unisex"),
+  );
+  return [...sameCategory, ...sameDepartment].slice(0, limit);
+}

@@ -1,7 +1,7 @@
 import { ProductCard } from "@/components/product/product-card";
 import { bestSellers } from "@/lib/catalog";
 
-import { SectionHeader } from "./section-header";
+import { SectionHeader } from "@/components/layout/section-header";
 
 export function BestSellers() {
   return (
