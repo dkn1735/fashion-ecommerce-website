@@ -87,8 +87,11 @@ export async function AuthPage({ mode, searchParams }: AuthPageProps) {
 
             <p className="border-t pt-6 text-muted">
               {text.switchText}{" "}
+              {/* `replace`: only one auth page ever sits in history, and the
+                  form replaces it on success, so Back never returns to it. */}
               <Link
                 href={otherHref}
+                replace
                 className="font-bold text-ink underline underline-offset-3"
               >
                 {text.switchLabel}

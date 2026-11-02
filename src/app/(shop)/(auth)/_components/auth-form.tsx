@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AlertCircle, Check, Circle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -66,7 +65,6 @@ const fieldOrder: FieldName[] = ["name", "email", "password"];
  * shown in a focusable banner (and on the field it concerns).
  */
 export function AuthForm({ mode, redirectTo, otherHref }: AuthFormProps) {
-  const router = useRouter();
   const id = useId();
   const signUp = mode === "sign-up";
 
@@ -152,10 +150,13 @@ export function AuthForm({ mode, redirectTo, otherHref }: AuthFormProps) {
     }
 
     if (!error) {
-      // The session cookie is set; navigate and re-render server components.
+      // The session cookie is set: do a full page load, not router.replace().
+      // The client router remembers that /account redirected here while signed
+      // out, so a soft navigation can resolve straight back to this page and
+      // stall on "Signed in". `location.replace` also swaps this auth page out
+      // of history, so Back doesn't return to it signed in (a 307 bounce).
       setStatus("redirecting");
-      router.replace(redirectTo);
-      router.refresh();
+      window.location.replace(redirectTo);
       return;
     }
 
@@ -401,6 +402,7 @@ function describeError(
             <p>
               <Link
                 href={otherHref}
+                replace
                 className="font-bold underline underline-offset-3"
               >
                 Sign in instead
