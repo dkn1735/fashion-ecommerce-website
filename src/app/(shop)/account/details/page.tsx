@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 /** Read-only for now: editing details isn't built yet. */
 export default async function AccountDetailsPage() {
-  const { user } = await requireUser("/account/details");
+  const { user } = await requireUser();
 
   return (
     <div className="flex flex-col gap-10">

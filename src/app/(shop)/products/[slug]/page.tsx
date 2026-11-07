@@ -123,6 +123,7 @@ export default async function ProductPage({
           <div className="mt-8">
             <PurchaseOptions
               key={product.id}
+              code={product.code}
               colors={product.colors}
               sizes={product.sizes}
               soldOutSizes={product.soldOutSizes}

@@ -13,6 +13,7 @@ npm run dev            # dev server (Turbopack) at http://localhost:3000
 npm run build          # production build
 npm run lint           # ESLint (next core-web-vitals + typescript configs)
 npm run typecheck      # next typegen && tsc --noEmit
+npm test               # unit tests (node:test via tsx), src/**/*.test.ts
 npm run format         # Prettier write (with Tailwind class sorting)
 npm run format:check
 
@@ -32,7 +33,7 @@ The database is hosted on Supabase (project `tguyakqcniglxafacrrs`, region `eu-c
 - Keep `uselibpqcompat=true&sslmode=require`. A plain `sslmode=require` makes `pg` 8.x verify Supabase's private CA and fail with "self-signed certificate in certificate chain".
 - The pool in `src/db/client.ts` is capped at 3 connections because the session pooler has a low connection limit and `next build` opens one pool per worker.
 
-There is no test framework yet.
+Tests use Node's built-in runner, with no test framework dependency. They cover pure logic only (currently `src/lib/cart.ts`).
 
 `typecheck` runs `next typegen` first because the route types in `.next/types` go stale when pages are added or removed. Plain `tsc` then fails with errors like `Cannot find module '../../src/app/page.js'`.
 
@@ -72,9 +73,22 @@ App Router app in `src/` with `@/*` → `src/*`.
   - The listing grid is deliberately larger than `grid-products` (2/3/4/4/5 columns) so photography leads.
 - **Product pages:** `/products/[slug]` is prerendered for every product in the DB at build time (`generateStaticParams`) with `revalidate = 60`. Products added later render on first request, and unknown slugs 404.
   - It sits in `container-page` (not `container-wide`) so the photo stays in view on wide screens.
-  - `PurchaseOptions` (colour/size radios, add to bag) is the only client component. The bag doesn't exist yet, so adding only shows a confirmation.
+  - `PurchaseOptions` (colour/size radios, add to bag) is the only client component. It calls `addToCart` and shows the server's message when an add is refused.
   - Stock is `product.stock` plus `soldOutSizes`, both derived from `product_stock`. `getStockState()` in `src/lib/types.ts` treats 5 or fewer as low stock. `ProductCard` shows a "Sold out" badge.
   - `categoryHref()` in `src/lib/listing.ts` links a product's category to its collection, or to a filtered department listing when no collection exists.
+- **Cart (`/cart`, shopper-facing copy says "bag"):**
+  - Persistence is a single `cart` cookie with no database tables: `[[code, size, colour, quantity], ...]`, capped at 30 lines. It holds no prices, is not `httpOnly` (the header reads it) and isn't signed, because the server re-validates everything in it.
+  - Lines reference `products.code`, not `id`: `db:seed` restarts identity values.
+  - `src/lib/cart.ts` holds the pure rules (`parseCart`, `addLine`, `setLineQuantity`, `removeLine`, `reconcileCart`, `priceCart`) and is the only place cart money is calculated. `src/lib/cart-server.ts` reads and writes the cookie and loads products. Actions are in `src/app/(shop)/cart/actions.ts`.
+  - **The cart is for signed-in shoppers only:** `/cart` and all three actions call `requireUser()`. Keep `/cart` out of the proxy matcher: Server Actions POST to the current URL, so the proxy would answer them with a redirect the action client can't read, and a shopper whose session expired would get "An unexpected response was received from the server" instead of being sent to sign-in. The same applies to any proxied route that gains a Server Action. `CartLink` renders nothing without a confirmed session (display only). `PurchaseOptions` shows "Sign in to add to bag" to guests, reading the session only for that label.
+  - **Never accept a price from the client or the cookie.** Actions take references and a quantity; `priceCart()` uses `products.price_cents`.
+  - `getCartProducts()` is deliberately uncached, so stock checks see the database rather than a page that can be 60 seconds stale.
+  - Colours carry no stock, so a size's quantity is shared across its colours (lines of one size draw from one pool in cart order).
+  - Each action reconciles the cart, applies the change and writes the cookie. `/cart` shows corrections while rendering but can't save them (Server Components can't set cookies), so the next action persists them and the header count can lag until then.
+  - Stock is not reserved. Checkout must do its own atomic stock decrement.
+  - `CartLink` reads the count from `document.cookie` in the browser to keep storefront pages static. Client code calls `notifyCartChanged()` after a cart action.
+  - `/cart` is `CartLine` plus `CartSummary`, and the empty state reuses `BestSellers`. Stock messages come from `cartStockNote()`, which uses the same 5-or-fewer threshold as `getStockState()`. Sold-out lines show no price and stay removable. Every stock state can be reproduced by editing the `cart` cookie, without touching the database.
+  - `QuantityControl` shows the quantity optimistically and falls back to the server's answer. Removing a line moves focus to the `BAG_HEADING_ID` heading.
 - **Shared building blocks:** `Breadcrumb` and `SectionHeader` (`src/components/layout/`) and `Disclosure` (`src/components/ui/`, a native `<details>`) are used across the homepage, listings and product pages. Service copy (shipping, returns) lives in `siteConfig.service`.
 - **Class names:** combine conditional or conflicting Tailwind classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge).
 - **Authentication (Better Auth 1.7, email/password only):**
@@ -82,15 +96,15 @@ App Router app in `src/` with `@/*` → `src/*`.
   - `src/lib/auth.ts` (server-only) is the Better Auth instance. It shares the app's Drizzle pool, uses rolling 30-day DB sessions with no cookie cache (so sign-out and role changes apply immediately), and puts `nextCookies()` last. `role` is an `additionalField` with `input: false`, so sign-up can't set it.
   - The handler is `src/app/api/auth/[...all]/route.ts`.
   - After a successful sign-in or sign-up, `AuthForm` does a full page load (`window.location.replace(redirectTo)`), **not** `router.replace`/`router.refresh`. The client router remembers that `/account` redirected to `/sign-in` while signed out, so a soft navigation lands back on the sign-in page ("Signed in" never leaves, and the server logs 307s). The auth-page switch links use `replace` so only one auth page is ever in history.
-  - **Sign-in and sign-up must go through `authClient` (`src/lib/auth-client.ts`)**, which posts to `/api/auth`. Better Auth applies rate limiting and origin checks only to HTTP requests, not to server-side `auth.api.*` calls. Sign-out is a server action (`src/app/(shop)/account/actions.ts`).
-  - **Protect every page and server action with `requireUser(returnTo)` / `requireAdmin()` from `src/lib/session.ts`** (the DAL, which validates against the DB once per request via `cache()`). Never protect in a layout, because layouts don't re-run on client navigation. `src/proxy.ts` only redirects requests to `/account` and `/admin` that have no session cookie. That redirect is a UX shortcut, not security.
+  - **Sign-in, sign-up and sign-out must go through `authClient` (`src/lib/auth-client.ts`)**, which posts to `/api/auth`. Better Auth applies rate limiting and origin checks only to HTTP requests, not to server-side `auth.api.*` calls. Going through the client also keeps the header's `useSession` state correct, and sign-out ends with a full page load (`SignOutButton`), like sign-in.
+  - **Protect every page and server action with `requireUser()` / `requireAdmin()` from `src/lib/session.ts`** (the DAL, which validates against the DB once per request via `cache()`). Never protect in a layout, because layouts don't re-run on client navigation. `src/proxy.ts` only redirects requests to `/account` and `/admin` that have no session cookie. That redirect is a UX shortcut, not security.
   - Non-admins get `notFound()` on admin routes (`forbidden()` is still experimental in Next 16).
-  - Untrusted `?next=` values go through `safeRedirect()` (`src/lib/redirect.ts`). After auth, people go to `next` when it's a valid same-site path (e.g. the proxy sends `/account` visitors to `/sign-in?next=/account`), otherwise to the homepage.
-  - **The shared header must not read the session.** Doing so would make every static storefront page dynamic. The account icon just links to `/account`.
+  - Untrusted `?next=` values go through `safeRedirect()` (`src/lib/redirect.ts`). After auth, people go to `next` when it's a valid same-site path, otherwise to the homepage. The proxy and `requireUser()` deliberately send people to a plain `/sign-in` (no `next`), so signing in always lands on the homepage.
+  - **The shared header must not read the session on the server.** Doing so would make every static storefront page dynamic. `AccountLink` shows the signed-in state with `authClient.useSession()` in the browser: a filled initial and first name when signed in, "Sign in" when signed out, and a neutral icon while unknown. This is display only, never access control.
   - Routes: `/sign-in` and `/sign-up` (`(shop)/(auth)/`, sharing `AuthPage` and `AuthForm`), `/account` and `/account/details` (`(shop)/account/`) and `/admin` (the `(admin)` route group, with its own shell).
   - **Account area:** `account/layout.tsx` owns the "My account" `<h1>`, the breadcrumb and `AccountNav`. `AccountNav` is underlined tabs on phones and a sticky sidebar from `md` up, with sign-out last. To add a section, add it to `accountNav` in `account/_components/account-nav.tsx`, start the page at `<h2>`, and call `requireUser()` in it. `DetailList` (with `formatDate`) renders label/value rows. Account details are read-only, and there is no order history yet.
-- Components are Server Components unless they need interactivity (currently `FilterDrawer`, `SortSelect`, `PurchaseOptions` and `AuthForm`). Add `"use client"` only where needed.
+- Components are Server Components unless they need interactivity (currently `FilterDrawer`, `SortSelect`, `PurchaseOptions`, `QuantityControl`, `CartLink`, `AccountLink`, `SignOutButton` and `AuthForm`). Add `"use client"` only where needed.
 
 ## Scope
 
-The project is intentionally minimal. The database covers products, categories, per-size stock and email/password auth (sign up, sign in, sign out, a customer `/account` page and a placeholder `/admin`). Social login, password reset, email verification, 2FA, account editing, carts, orders, payments, wishlists, reviews, warehouses, product variants and real admin features have not been built yet. Don't add them unless asked. The nav links and cart icon are placeholders.
+The project is intentionally minimal. The database covers products, categories, per-size stock and email/password auth (sign up, sign in, sign out, a customer `/account` page and a placeholder `/admin`). The cart is cookie-based and requires signing in. Social login, password reset, email verification, 2FA, account editing, checkout, orders, payments, wishlists, reviews, warehouses, product variants and real admin features have not been built yet. Don't add them unless asked. The nav links are placeholders.

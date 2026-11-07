@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { Search, ShoppingBag, User } from "lucide-react";
+import { Search } from "lucide-react";
 
+import { AccountLink } from "@/components/layout/account-link";
+import { CartLink } from "@/components/layout/cart-link";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -31,32 +33,25 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
       <div className="container-wide flex h-(--header-height) items-center justify-between gap-6">
-        <Link href="/" className="text-xl font-bold tracking-tight">
-          {siteConfig.name}
-        </Link>
+        {/* Equal side columns keep the nav centred as the account label loads. */}
+        <div className="md:flex-1">
+          <Link href="/" className="text-xl font-bold tracking-tight">
+            {siteConfig.name}
+          </Link>
+        </div>
 
         <nav aria-label="Main" className="hidden md:block">
           <NavLinks className="gap-6" />
         </nav>
 
-        {/* The cart is a placeholder until it is built. The account link
-            doesn't read the session (that would make every page dynamic);
-            signed-out visitors are sent on to /sign-in. */}
-        <div className="-mr-2 flex items-center">
+        {/* The session and bag count are read in the browser: reading them
+            on the server would make every page dynamic. */}
+        <div className="-mr-2 flex items-center md:flex-1 md:justify-end">
           <Link href="/search" aria-label="Search" className={icon}>
             <Search className="size-5!" strokeWidth={1.75} />
           </Link>
-          <Link
-            href="/account"
-            aria-label="Account"
-            prefetch={false}
-            className={icon}
-          >
-            <User className="size-5!" strokeWidth={1.75} />
-          </Link>
-          <span aria-label="Cart" role="img" className={icon}>
-            <ShoppingBag className="size-5!" strokeWidth={1.75} />
-          </span>
+          <CartLink className={icon} />
+          <AccountLink />
         </div>
       </div>
 

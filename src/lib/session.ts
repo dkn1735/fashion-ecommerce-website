@@ -18,21 +18,16 @@ export const getSession = cache(async () =>
   auth.api.getSession({ headers: await headers() }),
 );
 
-/** Where to send someone who needs to sign in, coming back to `returnTo`. */
-export function signInHref(returnTo: string) {
-  return `/sign-in?next=${encodeURIComponent(returnTo)}`;
-}
-
-/** The signed-in session, or a redirect to sign-in that returns to `returnTo`. */
-export async function requireUser(returnTo: string) {
+/** The signed-in session, or a redirect to sign-in (which then leads to the homepage). */
+export async function requireUser() {
   const session = await getSession();
-  if (!session) redirect(signInHref(returnTo));
+  if (!session) redirect("/sign-in");
   return session;
 }
 
 /** An admin session. Signed-out users go to sign-in. Everyone else gets a 404, so admin routes stay unadvertised. */
-export async function requireAdmin(returnTo = "/admin") {
-  const session = await requireUser(returnTo);
+export async function requireAdmin() {
+  const session = await requireUser();
   if (session.user.role !== "admin") notFound();
   return session;
 }

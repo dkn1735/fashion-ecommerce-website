@@ -1,9 +1,7 @@
-import { LogOut } from "lucide-react";
-
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 
-import { signOut } from "./actions";
 import { AccountNav } from "./_components/account-nav";
+import { SignOutButton } from "./_components/sign-out-button";
 
 /**
  * Account section shell: title, then navigation beside (or above) the page.
@@ -24,19 +22,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
 
       <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
         <aside className="md:sticky md:top-[calc(var(--header-height)+1.5rem)] md:self-start">
-          <AccountNav
-            footer={
-              <form action={signOut}>
-                <button
-                  type="submit"
-                  className="flex h-11 cursor-pointer items-center gap-2 px-3 text-sm whitespace-nowrap text-muted transition-colors hover:text-ink md:h-10 md:px-4"
-                >
-                  <LogOut className="size-4" strokeWidth={1.75} aria-hidden />
-                  Sign out
-                </button>
-              </form>
-            }
-          />
+          <AccountNav footer={<SignOutButton />} />
         </aside>
         <div className="min-w-0">{children}</div>
       </div>

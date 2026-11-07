@@ -36,7 +36,7 @@ function Card({
 }
 
 export default async function AccountOverviewPage() {
-  const { user } = await requireUser("/account");
+  const { user } = await requireUser();
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
 
   return (

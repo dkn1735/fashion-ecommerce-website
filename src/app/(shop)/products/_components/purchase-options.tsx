@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Check } from "lucide-react";
 
+import { addToCart } from "@/app/(shop)/cart/actions";
+import { notifyCartChanged } from "@/components/layout/cart-link";
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 import type { Swatch } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type PurchaseOptionsProps = {
+  code: string;
   colors: Swatch[];
   sizes: string[];
   soldOutSizes?: string[];
@@ -16,9 +20,12 @@ type PurchaseOptionsProps = {
 
 /**
  * Colour and size pickers (native radio groups) plus the add-to-bag action.
- * The bag itself isn't built yet, so adding only confirms the selection.
+ * This page can be up to a minute stale, so the server has the final say on
+ * stock and its message is shown here. It also requires signing in; the
+ * session read here only sets the button's label.
  */
 export function PurchaseOptions({
+  code,
   colors,
   sizes,
   soldOutSizes = [],
@@ -31,6 +38,10 @@ export function PurchaseOptions({
   );
   const [error, setError] = useState(false);
   const [added, setAdded] = useState(false);
+  const [refusal, setRefusal] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const session = authClient.useSession();
+  const signedOut = !session.data && !session.isPending && !session.error;
 
   // Let the confirmation fade back to the normal button.
   useEffect(() => {
@@ -40,11 +51,24 @@ export function PurchaseOptions({
   }, [added]);
 
   function addToBag() {
-    if (!size) {
+    // A size isn't needed to be sent to sign-in.
+    if (!size && !signedOut) {
       setError(true);
       return;
     }
-    setAdded(true);
+    if (pending) return;
+
+    setRefusal(undefined);
+    startTransition(async () => {
+      const result = await addToCart({
+        code,
+        size: size ?? "",
+        color: color ?? "",
+      });
+      if (result.ok) setAdded(true);
+      else setRefusal(result.message);
+      notifyCartChanged();
+    });
   }
 
   return (
@@ -66,7 +90,10 @@ export function PurchaseOptions({
                   name="color"
                   value={swatch.name}
                   checked={color === swatch.name}
-                  onChange={() => setColor(swatch.name)}
+                  onChange={() => {
+                    setColor(swatch.name);
+                    setRefusal(undefined);
+                  }}
                   className="peer sr-only"
                 />
                 <span
@@ -104,6 +131,7 @@ export function PurchaseOptions({
                     onChange={() => {
                       setSize(value);
                       setError(false);
+                      setRefusal(undefined);
                     }}
                     className="peer sr-only"
                   />
@@ -142,14 +170,23 @@ export function PurchaseOptions({
         >
           {soldOut ? (
             "Sold out"
+          ) : pending ? (
+            "Adding..."
           ) : added ? (
             <>
               <Check aria-hidden /> Added to bag
             </>
+          ) : signedOut ? (
+            "Sign in to add to bag"
           ) : (
             "Add to bag"
           )}
         </Button>
+        {refusal && (
+          <p role="alert" className="mt-2 text-xs font-bold">
+            {refusal}
+          </p>
+        )}
         <p aria-live="polite" className="sr-only">
           {added ? `Added to bag: ${color}, size ${size}` : ""}
         </p>

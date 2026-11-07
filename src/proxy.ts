@@ -10,10 +10,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   if (getSessionCookie(request)) return NextResponse.next();
 
-  const { pathname, search } = request.nextUrl;
-  const url = new URL("/sign-in", request.url);
-  url.searchParams.set("next", pathname + search);
-  return NextResponse.redirect(url);
+  // No `?next=`: after signing in, people land on the homepage.
+  return NextResponse.redirect(new URL("/sign-in", request.url));
 }
 
 export const config = {

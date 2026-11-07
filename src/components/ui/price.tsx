@@ -17,6 +17,17 @@ const sizes = {
   lg: "text-2xl",
 } as const;
 
+/** Format minor units (cents) as a currency string. */
+export function formatPrice(
+  amount: number,
+  currency = "USD",
+  locale = "en-US",
+) {
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
+    amount / 100,
+  );
+}
+
 /**
  * Price display: bold current price, struck-through original in `subtle`,
  * and the sale accent only when there is a real discount.
@@ -29,10 +40,7 @@ export function Price({
   size = "md",
   className,
 }: PriceProps) {
-  const format = (value: number) =>
-    new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-      value / 100,
-    );
+  const format = (value: number) => formatPrice(value, currency, locale);
   const onSale = compareAt !== undefined && compareAt > amount;
   const percentOff = onSale ? Math.round((1 - amount / compareAt) * 100) : 0;
 
