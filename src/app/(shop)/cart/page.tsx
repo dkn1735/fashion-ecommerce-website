@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Info, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { BAG_HEADING_ID, priceCart } from "@/lib/cart";
 import { getCartProducts, readCart } from "@/lib/cart-server";
+import { checkoutNotice } from "@/lib/checkout";
 import { requireUser } from "@/lib/session";
 
 import { BestSellers } from "../_components/best-sellers";
@@ -16,13 +18,16 @@ export const metadata: Metadata = { title: "Your bag" };
 
 /**
  * For signed-in shoppers only. Prices and stock come straight
- * from the database on every request. Rendering can't write cookies, so
+ * from the database on every request. Rendering doesn't save anything, so
  * corrections shown here are saved by the shopper's next cart action.
+ * `?checkout=` explains how the shopper came back from Stripe without paying.
  */
-export default async function CartPage() {
-  await requireUser();
+export default async function CartPage({ searchParams }: PageProps<"/cart">) {
+  const { user } = await requireUser();
 
-  const lines = await readCart();
+  const notice = checkoutNotice((await searchParams).checkout);
+
+  const lines = await readCart(user.id);
   const products = await getCartProducts(lines.map((line) => line.code));
   const cart = priceCart(lines, products);
   const isEmpty = cart.items.length === 0;
@@ -47,20 +52,18 @@ export default async function CartPage() {
           )}
         </h1>
 
+        {notice && (
+          <Notice role="status" title={notice.title} className="mb-6">
+            {notice.detail}
+          </Notice>
+        )}
+
         {cart.removedCount > 0 && (
-          <p
-            role="status"
-            className="mb-6 flex items-start gap-2 bg-surface p-3 text-sm"
-          >
-            <Info
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.75}
-              aria-hidden
-            />
+          <Notice role="status" className="mb-6">
             {cart.removedCount === 1
               ? "An item in your bag is no longer available and was removed."
               : `${cart.removedCount} items in your bag are no longer available and were removed.`}
-          </p>
+          </Notice>
         )}
 
         {isEmpty ? (

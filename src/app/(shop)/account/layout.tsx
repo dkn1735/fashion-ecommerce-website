@@ -20,7 +20,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
         My account
       </h1>
 
-      <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
         <aside className="md:sticky md:top-[calc(var(--header-height)+1.5rem)] md:self-start">
           <AccountNav footer={<SignOutButton />} />
         </aside>
