@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
 import { carts, products as productsTable } from "@/db/schema";
@@ -19,19 +20,22 @@ export async function readCart(userId: string): Promise<CartLine[]> {
   return cart?.lines ?? [];
 }
 
+/** Only for Server Actions and route handlers, because of `revalidatePath()`. */
 export async function writeCart(userId: string, lines: CartLine[]) {
   if (lines.length === 0) {
     await db.delete(carts).where(eq(carts.userId, userId));
-    return;
+  } else {
+    await db
+      .insert(carts)
+      .values({ userId, lines })
+      .onConflictDoUpdate({
+        target: carts.userId,
+        set: { lines, updatedAt: new Date() },
+      });
   }
 
-  await db
-    .insert(carts)
-    .values({ userId, lines })
-    .onConflictDoUpdate({
-      target: carts.userId,
-      set: { lines, updatedAt: new Date() },
-    });
+  // Unlike a cookie change, a database write doesn't refresh the page by itself.
+  revalidatePath("/cart");
 }
 
 /**

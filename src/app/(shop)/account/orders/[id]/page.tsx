@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { Price } from "@/components/ui/price";
-import { deliveryWindow } from "@/lib/checkout";
 import { getOrder } from "@/lib/order-queries";
 import { requireUser } from "@/lib/session";
 
-import { DetailList, formatDate } from "../../_components/detail-list";
+import { formatDate } from "../../_components/detail-list";
+import {
+  OrderDelivery,
+  OrderItems,
+  OrderSummary,
+} from "../_components/order-details";
 import {
   OrderStatusBadge,
   orderStatusNotice,
@@ -21,31 +23,6 @@ export const metadata: Metadata = {
   title: "Order details",
   robots: { index: false },
 };
-
-function SummaryRow({
-  label,
-  amount,
-  total = false,
-}: {
-  label: string;
-  amount: number;
-  total?: boolean;
-}) {
-  return (
-    <div
-      className={
-        total
-          ? "flex items-baseline justify-between gap-4 border-t pt-2 font-bold"
-          : "flex items-baseline justify-between gap-4"
-      }
-    >
-      <dt>{label}</dt>
-      <dd>
-        <Price amount={amount} />
-      </dd>
-    </div>
-  );
-}
 
 export default async function OrderPage({
   params,
@@ -57,9 +34,7 @@ export default async function OrderPage({
   const order = await getOrder(user.id, id);
   if (!order) notFound();
 
-  const address = order.shippingAddress;
-  const notice = orderStatusNotice(order.status);
-  const delivery = deliveryWindow(order.shippingMethod);
+  const notice = orderStatusNotice(order.status, order.refundedCents);
 
   return (
     <div className="flex flex-col gap-8">
@@ -75,7 +50,10 @@ export default async function OrderPage({
           <h2 className="text-xl tracking-tight md:text-2xl">
             Order #{order.number}
           </h2>
-          <OrderStatusBadge status={order.status} />
+          <OrderStatusBadge
+            status={order.status}
+            refundedCents={order.refundedCents}
+          />
         </div>
         <p className="text-muted">
           {notice.placed ? "Placed" : "Started"} {formatDate(order.createdAt)}
@@ -96,103 +74,14 @@ export default async function OrderPage({
         </div>
       </Notice>
 
-      <section aria-labelledby="order-items" className="flex flex-col gap-3">
-        <h3 id="order-items" className="text-label text-subtle">
-          Items
-        </h3>
-        <ul className="divide-y border-y">
-          {order.items.map((item) => (
-            <li key={item.id} className="flex gap-4 py-4">
-              <div className="relative aspect-product w-16 shrink-0 bg-surface">
-                <Image
-                  src={item.imageUrl}
-                  alt=""
-                  fill
-                  sizes="4rem"
-                  className="object-cover"
-                />
-              </div>
-              <div className="flex min-w-0 flex-1 justify-between gap-4">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className="font-bold break-words">
-                    {item.productName}
-                  </span>
-                  <span className="text-muted">
-                    {[`Size ${item.size}`, item.color]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                  <span className="text-muted">Qty {item.quantity}</span>
-                </div>
-                <Price amount={item.unitPriceCents * item.quantity} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="order-summary" className="flex flex-col gap-3">
-        <h3 id="order-summary" className="text-label text-subtle">
-          Summary
-        </h3>
-        <dl className="flex flex-col gap-2 bg-surface p-5">
-          <SummaryRow label="Subtotal" amount={order.subtotalCents} />
-          {order.shippingCents !== null && (
-            <SummaryRow
-              label={order.shippingMethod ?? "Delivery"}
-              amount={order.shippingCents}
-            />
-          )}
-          {order.taxCents > 0 && (
-            <SummaryRow label="Tax" amount={order.taxCents} />
-          )}
-          {order.totalCents !== null && (
-            <SummaryRow label="Total" amount={order.totalCents} total />
-          )}
-          {order.refundedCents > 0 && (
-            <SummaryRow label="Refunded" amount={order.refundedCents} />
-          )}
-        </dl>
-      </section>
-
-      {address && (
-        <section
-          aria-labelledby="order-delivery"
-          className="flex flex-col gap-3"
-        >
-          <h3 id="order-delivery" className="text-label text-subtle">
-            Delivery
-          </h3>
-          <DetailList
-            items={[
-              ...(order.shippingMethod
-                ? [
-                    {
-                      label: "Method",
-                      value: delivery
-                        ? `${order.shippingMethod}, ${delivery}`
-                        : order.shippingMethod,
-                    },
-                  ]
-                : []),
-              { label: "Name", value: order.shippingName },
-              {
-                label: "Address",
-                value: [
-                  address.line1,
-                  address.line2,
-                  [address.city, address.state, address.postalCode]
-                    .filter(Boolean)
-                    .join(", "),
-                ]
-                  .filter(Boolean)
-                  .join(", "),
-              },
-              ...(order.email ? [{ label: "Email", value: order.email }] : []),
-            ]}
-          />
-        </section>
-      )}
+      {/* Source order is the phone order, so the total follows the items. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-x-12">
+        <OrderItems order={order} />
+        <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          <OrderSummary order={order} />
+        </div>
+        <OrderDelivery order={order} />
+      </div>
     </div>
   );
 }

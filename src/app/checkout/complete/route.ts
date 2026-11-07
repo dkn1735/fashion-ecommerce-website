@@ -3,12 +3,10 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
 import { db } from "@/db";
-import { orderItems, orders } from "@/db/schema";
-import { readCart, writeCart } from "@/lib/cart-server";
-import { subtractOrderFromCart } from "@/lib/checkout";
-import { claimCartClear, syncOrderFromSession } from "@/lib/orders";
+import { orders } from "@/db/schema";
+import { confirmOrderPayment } from "@/lib/order-confirmation";
+import type { OrderStatus } from "@/lib/order-status";
 import { requireUser } from "@/lib/session";
-import { getStripe } from "@/lib/stripe";
 
 /**
  * Stripe sends shoppers here after paying.
@@ -16,7 +14,9 @@ import { getStripe } from "@/lib/stripe";
  * Reaching this URL proves nothing. `session_id` only finds the order, which
  * must be the shopper's own, and the sync reads the real outcome from Stripe.
  * The webhook does the same work, so this page is never required for an order
- * to complete: it just saves the shopper from waiting for the webhook.
+ * to complete: it just saves the shopper from waiting for the webhook. If
+ * Stripe can't be reached, the shopper may well have paid, so they still go to
+ * the confirmation page, which keeps checking.
  */
 export async function GET(request: NextRequest) {
   const { user } = await requireUser();
@@ -35,31 +35,15 @@ export async function GET(request: NextRequest) {
     );
   if (!order) return new Response(null, { status: 404 });
 
-  const synced = await syncOrderFromSession(db, getStripe(), sessionId);
-  const status = synced?.status;
+  let status: OrderStatus | undefined;
+  try {
+    status = await confirmOrderPayment(user.id, order.id, sessionId);
+  } catch (error) {
+    console.error(`Order ${order.id}: couldn't confirm on return:`, error);
+  }
 
   if (status === "pending") redirect("/cart?checkout=unfinished");
   if (status === "expired") redirect("/cart?checkout=expired");
 
-  if (
-    (status === "paid" || status === "processing") &&
-    (await claimCartClear(db, order.id))
-  ) {
-    const items = await db
-      .select({
-        code: orderItems.productCode,
-        size: orderItems.size,
-        color: orderItems.color,
-        quantity: orderItems.quantity,
-      })
-      .from(orderItems)
-      .where(eq(orderItems.orderId, order.id));
-
-    await writeCart(
-      user.id,
-      subtractOrderFromCart(await readCart(user.id), items),
-    );
-  }
-
-  redirect(`/account/orders/${order.id}`);
+  redirect(`/checkout/confirmation/${order.id}`);
 }

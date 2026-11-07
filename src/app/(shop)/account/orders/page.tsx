@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
-import { Price } from "@/components/ui/price";
 import { getPlacedOrders } from "@/lib/order-queries";
 import { requireUser } from "@/lib/session";
 
-import { formatDate } from "../_components/detail-list";
-import { OrderStatusBadge } from "./_components/order-status";
+import { orderColumns, OrderRow } from "./_components/order-row";
 
 export const metadata: Metadata = {
   title: "Orders",
@@ -33,34 +31,25 @@ export default async function OrdersPage() {
           </Link>
         </div>
       ) : (
-        <ul className="divide-y border-y">
-          {orders.map((order) => {
-            const itemCount = order.items.reduce(
-              (total, item) => total + item.quantity,
-              0,
-            );
-            return (
+        <div>
+          {/* Screen readers get each row's own labels instead. */}
+          <div
+            aria-hidden
+            className={`hidden pb-2 text-label text-subtle sm:px-3 ${orderColumns}`}
+          >
+            <span>Order</span>
+            <span>Date</span>
+            <span>Payment</span>
+            <span>Total</span>
+          </div>
+          <ul className="divide-y border-y">
+            {orders.map((order) => (
               <li key={order.id}>
-                <Link
-                  href={`/account/orders/${order.id}`}
-                  className="flex flex-col gap-2 py-4 transition-colors hover:bg-surface sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-3"
-                >
-                  <span className="flex flex-col gap-1">
-                    <span className="font-bold">Order #{order.number}</span>
-                    <span className="text-muted">
-                      {formatDate(order.createdAt)} · {itemCount}{" "}
-                      {itemCount === 1 ? "item" : "items"}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-4">
-                    <OrderStatusBadge status={order.status} />
-                    <Price amount={order.totalCents ?? order.subtotalCents} />
-                  </span>
-                </Link>
+                <OrderRow order={order} />
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

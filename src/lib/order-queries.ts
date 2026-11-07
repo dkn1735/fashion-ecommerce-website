@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
-import { orders } from "@/db/schema";
+import { orderItems, orders } from "@/db/schema";
 
 /*
  * Shopper-facing order reads. Every query takes the signed-in user's id, so
@@ -21,16 +21,32 @@ const PLACED_STATUSES = [
   "needs_review",
 ] as const;
 
+/** Only what the order list shows, not addresses or Stripe ids. */
 export async function getPlacedOrders(userId: string) {
   return db.query.orders.findMany({
+    columns: {
+      id: true,
+      number: true,
+      status: true,
+      createdAt: true,
+      totalCents: true,
+      refundedCents: true,
+    },
     where: and(
       eq(orders.userId, userId),
       inArray(orders.status, [...PLACED_STATUSES]),
     ),
     orderBy: desc(orders.createdAt),
-    with: { items: true },
+    with: {
+      items: {
+        columns: { id: true, imageUrl: true, quantity: true },
+        orderBy: asc(orderItems.id),
+      },
+    },
   });
 }
+
+export type Order = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 export async function getOrder(userId: string, orderId: string) {
   if (!UUID.test(orderId)) return undefined;

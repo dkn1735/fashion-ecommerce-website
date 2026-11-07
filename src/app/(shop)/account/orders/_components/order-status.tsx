@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { NoticeTone } from "@/components/ui/notice";
+import { formatPrice } from "@/components/ui/price";
 import type { OrderStatus } from "@/lib/order-status";
 
 type StatusCopy = {
@@ -22,11 +23,11 @@ const toShop = { label: "Continue shopping", href: "/collections" };
  */
 const statusCopy: Record<OrderStatus, StatusCopy> = {
   pending: {
-    label: "Awaiting payment",
+    label: "Confirming payment",
     badge: "neutral",
     tone: "waiting",
-    title: "Waiting for payment",
-    detail: "This checkout hasn't been paid yet, so you haven't been charged.",
+    title: "We're confirming your payment",
+    detail: "This usually takes a few moments. You don't need to pay again.",
     placed: false,
     action: toBag,
   },
@@ -36,7 +37,7 @@ const statusCopy: Record<OrderStatus, StatusCopy> = {
     tone: "waiting",
     title: "We're confirming your payment",
     detail:
-      "Your bank can take a few days to confirm this payment. We're holding your items in the meantime, and this page will update.",
+      "Your bank can take a few days to confirm this payment. We're holding your items in the meantime, and your order will update once it's confirmed.",
     placed: true,
   },
   paid: {
@@ -94,9 +95,29 @@ const statusCopy: Record<OrderStatus, StatusCopy> = {
   },
 };
 
-export const orderStatusNotice = (status: OrderStatus) => statusCopy[status];
+/** A part refund leaves the order `paid`, so only the amount shows it. */
+export function orderStatusNotice(
+  status: OrderStatus,
+  refundedCents = 0,
+): StatusCopy {
+  if (status !== "paid" || refundedCents === 0) return statusCopy[status];
+  return {
+    ...statusCopy.paid,
+    label: "Partly refunded",
+    badge: "neutral",
+    tone: "info",
+    title: "Part of this order has been refunded",
+    detail: `We've refunded ${formatPrice(refundedCents)} of this order.`,
+  };
+}
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  const { label, badge } = statusCopy[status];
+export function OrderStatusBadge({
+  status,
+  refundedCents,
+}: {
+  status: OrderStatus;
+  refundedCents?: number;
+}) {
+  const { label, badge } = orderStatusNotice(status, refundedCents);
   return <Badge tone={badge}>{label}</Badge>;
 }
