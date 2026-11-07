@@ -1,11 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
-import { CART_COOKIE, countItems, parseCart } from "@/lib/cart";
 import { cn } from "@/lib/utils";
 
 const CART_CHANGE = "cart-change";
@@ -13,31 +12,6 @@ const CART_CHANGE = "cart-change";
 /** Call after a cart action so the header count updates. */
 export function notifyCartChanged() {
   window.dispatchEvent(new Event(CART_CHANGE));
-}
-
-function subscribe(onChange: () => void) {
-  window.addEventListener(CART_CHANGE, onChange);
-  // Picks up changes made in another tab.
-  window.addEventListener("focus", onChange);
-  return () => {
-    window.removeEventListener(CART_CHANGE, onChange);
-    window.removeEventListener("focus", onChange);
-  };
-}
-
-function readCount() {
-  const prefix = `${CART_COOKIE}=`;
-  const cookie = document.cookie
-    .split("; ")
-    .find((entry) => entry.startsWith(prefix));
-  if (!cookie) return 0;
-
-  try {
-    const value = decodeURIComponent(cookie.slice(prefix.length));
-    return countItems(parseCart(value));
-  } catch {
-    return 0;
-  }
 }
 
 /**
@@ -49,7 +23,37 @@ function readCount() {
  */
 export function CartLink({ className }: { className?: string }) {
   const { data: session } = authClient.useSession();
-  const count = useSyncExternalStore(subscribe, readCount, () => 0);
+  const userId = session?.user.id;
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    let request: AbortController | undefined;
+    async function refresh() {
+      // A newer refresh replaces this one, so an old count can't land last.
+      request?.abort();
+      request = new AbortController();
+      try {
+        const response = await fetch("/api/cart/count", {
+          signal: request.signal,
+        });
+        if (response.ok) setCount((await response.json()).count);
+      } catch {
+        // Aborted or offline: keep the last known count.
+      }
+    }
+
+    void refresh();
+    window.addEventListener(CART_CHANGE, refresh);
+    // Picks up changes made in another tab or on another device.
+    window.addEventListener("focus", refresh);
+    return () => {
+      request?.abort();
+      window.removeEventListener(CART_CHANGE, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [userId]);
 
   if (!session) return null;
 

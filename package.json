@@ -15,7 +15,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
-    "auth:make-admin": "tsx src/db/make-admin.ts"
+    "auth:make-admin": "tsx src/db/make-admin.ts",
+    "orders:reconcile": "tsx src/db/reconcile-orders.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.15",
@@ -27,6 +28,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "stripe": "^23.1.0",
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {

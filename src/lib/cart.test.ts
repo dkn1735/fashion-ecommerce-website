@@ -6,11 +6,9 @@ import {
   cartStockNote,
   countItems,
   MAX_CART_LINES,
-  parseCart,
   priceCart,
   reconcileCart,
   removeLine,
-  serializeCart,
   setLineQuantity,
   type CartLine,
   type CartProduct,
@@ -41,76 +39,6 @@ const line = (overrides: Partial<CartLine> = {}): CartLine => ({
   color: "Black",
   quantity: 1,
   ...overrides,
-});
-
-describe("parseCart", () => {
-  test("reads back what serializeCart wrote", () => {
-    const lines = [line({ quantity: 2 }), line({ color: "White" })];
-    assert.deepEqual(parseCart(serializeCart(lines)), lines);
-  });
-
-  test("treats a missing cookie as an empty cart", () => {
-    assert.deepEqual(parseCart(undefined), []);
-  });
-
-  test("treats malformed JSON as an empty cart", () => {
-    assert.deepEqual(parseCart("{not json"), []);
-  });
-
-  test("treats a non-array value as an empty cart", () => {
-    assert.deepEqual(parseCart('{"code":"P01"}'), []);
-  });
-
-  test("ignores a cookie larger than a browser could have stored", () => {
-    const huge = JSON.stringify([["P01", "M", "x".repeat(5000), 1]]);
-    assert.deepEqual(parseCart(huge), []);
-  });
-
-  test("drops entries with a negative, zero or fractional quantity", () => {
-    const raw = JSON.stringify([
-      ["P01", "M", "Black", -1],
-      ["P01", "M", "White", 0],
-      ["P02", "M", "Black", 1.5],
-      ["P03", "M", "Black", 2],
-    ]);
-    assert.deepEqual(parseCart(raw), [line({ code: "P03", quantity: 2 })]);
-  });
-
-  test("drops entries with the wrong shape or types", () => {
-    const raw = JSON.stringify([
-      "P01",
-      ["P01", "M", "Black"],
-      [1, "M", "Black", 1],
-      ["P01", null, "Black", 1],
-      ["P01", "M", "Black", "2"],
-    ]);
-    assert.deepEqual(parseCart(raw), []);
-  });
-
-  test("ignores extra fields such as a price", () => {
-    const raw = JSON.stringify([["P01", "M", "Black", 1, 1]]);
-    assert.deepEqual(parseCart(raw), [line()]);
-  });
-
-  test("merges duplicate lines", () => {
-    const raw = JSON.stringify([
-      ["P01", "M", "Black", 1],
-      ["P01", "M", "Black", 2],
-    ]);
-    assert.deepEqual(parseCart(raw), [line({ quantity: 3 })]);
-  });
-
-  test("caps the number of lines", () => {
-    const raw = JSON.stringify(
-      Array.from({ length: MAX_CART_LINES + 5 }, (_, i) => [
-        `P${i}`,
-        "M",
-        "",
-        1,
-      ]),
-    );
-    assert.equal(parseCart(raw).length, MAX_CART_LINES);
-  });
 });
 
 describe("countItems", () => {

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 export const accountNav = [
   { label: "Overview", href: "/account" },
+  { label: "Orders", href: "/account/orders" },
   { label: "Account details", href: "/account/details" },
 ] as const;
 
@@ -23,7 +24,11 @@ export function AccountNav({ footer }: { footer: ReactNode }) {
     <nav aria-label="Account">
       <ul className="-mx-3 scrollbar-none flex scroll-px-3 overflow-x-auto border-b px-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:flex-col md:overflow-visible md:border-b-0 md:px-0">
         {accountNav.map((item, index) => {
-          const current = pathname === item.href;
+          // Sections stay highlighted on their detail pages.
+          const current =
+            item.href === "/account"
+              ? pathname === item.href
+              : pathname.startsWith(item.href);
           return (
             <li key={item.href} className="shrink-0">
               <Link

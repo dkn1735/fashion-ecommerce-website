@@ -1,23 +1,17 @@
 /**
- * Cart rules. Pure and safe to import from client components: no database or
- * cookie access here (see `@/lib/cart-server`).
+ * Cart rules. Pure and safe to import from client components: no database
+ * access here (see `@/lib/cart-server`).
  *
- * The cart is a browser cookie holding product references and quantities only.
- * Prices, names and stock always come from the database, so editing the cookie
- * can't change what anything costs.
+ * A cart holds product references and quantities only. Prices, names and stock
+ * always come from the product tables when it's read.
  */
 
 import { getStockState, type ImageAsset } from "@/lib/types";
 
-export const CART_COOKIE = "cart";
-
 /** Receives focus when a line is removed, so keyboard users keep their place. */
 export const BAG_HEADING_ID = "bag-heading";
 
-/** Keeps the cookie well under the browser's 4 KB limit. */
 export const MAX_CART_LINES = 30;
-
-const MAX_COOKIE_LENGTH = 4096;
 
 /** What identifies a line. Colours share the stock of their size. */
 export type CartItemRef = { code: string; size: string; color: string };
@@ -82,40 +76,6 @@ function mergeLine(lines: CartLine[], next: CartLine) {
   const existing = lines.find((line) => sameLine(line, next));
   if (existing) existing.quantity += next.quantity;
   else lines.push(next);
-}
-
-/** Never throws: anything unusable is dropped, down to an empty cart. */
-export function parseCart(raw: string | undefined): CartLine[] {
-  if (!raw || raw.length > MAX_COOKIE_LENGTH) return [];
-
-  let entries: unknown;
-  try {
-    entries = JSON.parse(raw);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(entries)) return [];
-
-  const lines: CartLine[] = [];
-  for (const entry of entries) {
-    if (!Array.isArray(entry)) continue;
-    const [code, size, color, quantity] = entry as unknown[];
-    if (
-      typeof code === "string" &&
-      typeof size === "string" &&
-      typeof color === "string" &&
-      isQuantity(quantity)
-    ) {
-      mergeLine(lines, { code, size, color, quantity });
-    }
-  }
-  return lines.slice(0, MAX_CART_LINES);
-}
-
-export function serializeCart(lines: CartLine[]) {
-  return JSON.stringify(
-    lines.map((line) => [line.code, line.size, line.color, line.quantity]),
-  );
 }
 
 export function countItems(lines: CartLine[]) {

@@ -1,41 +1,37 @@
 import "server-only";
 
-import { inArray } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
-import { products as productsTable } from "@/db/schema";
-import {
-  CART_COOKIE,
-  parseCart,
-  serializeCart,
-  type CartLine,
-  type CartProduct,
-} from "@/lib/cart";
+import { carts, products as productsTable } from "@/db/schema";
+import type { CartLine, CartProduct } from "@/lib/cart";
 
-const THIRTY_DAYS = 60 * 60 * 24 * 30;
+/*
+ * Each user's cart lives in the database, so it follows the account rather
+ * than the browser. Pass an id from `requireUser()`, never one from the client.
+ */
 
-export async function readCart() {
-  return parseCart((await cookies()).get(CART_COOKIE)?.value);
+export async function readCart(userId: string): Promise<CartLine[]> {
+  const [cart] = await db
+    .select({ lines: carts.lines })
+    .from(carts)
+    .where(eq(carts.userId, userId));
+  return cart?.lines ?? [];
 }
 
-/** Only works in a Server Action or route handler, not while rendering. */
-export async function writeCart(lines: CartLine[]) {
-  const store = await cookies();
+export async function writeCart(userId: string, lines: CartLine[]) {
   if (lines.length === 0) {
-    store.delete(CART_COOKIE);
+    await db.delete(carts).where(eq(carts.userId, userId));
     return;
   }
 
-  store.set(CART_COOKIE, serializeCart(lines), {
-    // Readable in the browser so the static header can show the count. It
-    // holds no secrets, and the server re-validates everything in it.
-    httpOnly: false,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: THIRTY_DAYS,
-  });
+  await db
+    .insert(carts)
+    .values({ userId, lines })
+    .onConflictDoUpdate({
+      target: carts.userId,
+      set: { lines, updatedAt: new Date() },
+    });
 }
 
 /**
