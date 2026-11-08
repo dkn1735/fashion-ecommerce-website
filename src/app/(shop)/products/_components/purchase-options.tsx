@@ -15,6 +15,8 @@ type PurchaseOptionsProps = {
   colors: Swatch[];
   sizes: string[];
   soldOutSizes?: string[];
+  /** Units left for sizes that are low on stock. */
+  lowStockSizes?: Record<string, number>;
   soldOut: boolean;
 };
 
@@ -29,6 +31,7 @@ export function PurchaseOptions({
   colors,
   sizes,
   soldOutSizes = [],
+  lowStockSizes = {},
   soldOut,
 }: PurchaseOptionsProps) {
   const oneSize = sizes.length === 1;
@@ -42,6 +45,11 @@ export function PurchaseOptions({
   const [pending, startTransition] = useTransition();
   const session = authClient.useSession();
   const signedOut = !session.data && !session.isPending && !session.error;
+  // One-size products already say this in the stock line above the price.
+  const sizeLeft =
+    size && !oneSize && Object.hasOwn(lowStockSizes, size)
+      ? lowStockSizes[size]
+      : undefined;
 
   // Let the confirmation fade back to the normal button.
   useEffect(() => {
@@ -158,6 +166,17 @@ export function PurchaseOptions({
             Please select a size.
           </p>
         )}
+        <div aria-live="polite">
+          {sizeLeft !== undefined && (
+            <p className="mt-2 flex items-center gap-2 text-xs font-bold">
+              <span
+                className="size-2 shrink-0 rounded-full bg-ink"
+                aria-hidden
+              />
+              Only {sizeLeft} left in size {size}
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <div>

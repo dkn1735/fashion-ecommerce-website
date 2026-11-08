@@ -45,8 +45,13 @@ export type OrderState = {
 };
 
 /** Orders whose payment isn't settled, so their stock is still held. */
+export const ACTIVE_ORDER_STATUSES = [
+  "pending",
+  "processing",
+] as const satisfies readonly OrderStatus[];
+
 export function isActiveOrder(status: OrderStatus) {
-  return status === "pending" || status === "processing";
+  return (ACTIVE_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
 }
 
 const hasBeenPaid = (session: SessionSnapshot) =>

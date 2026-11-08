@@ -127,6 +127,7 @@ export default async function ProductPage({
               colors={product.colors}
               sizes={product.sizes}
               soldOutSizes={product.soldOutSizes}
+              lowStockSizes={product.lowStockSizes}
               soldOut={soldOut}
             />
           </div>

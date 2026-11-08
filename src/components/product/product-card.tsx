@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Price } from "@/components/ui/price";
-import type { Product } from "@/lib/types";
+import { getStockState, type Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Matches `grid-products` columns: 2 → 3 → 4 → 5 → 6. */
@@ -32,7 +32,12 @@ export function ProductCard({
   const swatches = product.colors.slice(0, MAX_SWATCHES);
   const extraColors = product.colors.length - swatches.length;
   // Availability outranks merchandising badges.
-  const badge = product.stock <= 0 ? "Sold out" : product.badge;
+  const badge =
+    {
+      "sold-out": "Sold out",
+      "low-stock": "Low stock",
+      "in-stock": undefined,
+    }[getStockState(product)] ?? product.badge;
 
   return (
     <article className={cn("group relative flex flex-col gap-2.5", className)}>

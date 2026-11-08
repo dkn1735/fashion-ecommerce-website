@@ -125,7 +125,10 @@ export default async function EditProductPage({
             </dl>
             <p className="text-xs text-muted">
               Units in open checkouts are already taken off.{" "}
-              <Link href="/admin/stock" className="link">
+              <Link
+                href={`/admin/stock?q=${encodeURIComponent(product.code)}`}
+                className="link"
+              >
                 Manage stock
               </Link>
             </p>

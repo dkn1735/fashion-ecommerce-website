@@ -15,7 +15,7 @@ import {
   products as productsTable,
   productStock,
 } from "@/db/schema";
-import type { Category, Product } from "@/lib/types";
+import { getStockState, type Category, type Product } from "@/lib/types";
 
 /** The storefront only ever sees active products; drafts stay in the admin. */
 const isActive = eq(productsTable.status, "active");
@@ -54,6 +54,14 @@ function toProduct(row: ProductRow): Product {
     soldOutSizes: row.stock
       .filter((item) => item.quantity <= 0)
       .map((item) => item.size),
+    // Exact counts only where the page says "only N left".
+    lowStockSizes: Object.fromEntries(
+      row.stock
+        .filter(
+          (item) => getStockState({ stock: item.quantity }) === "low-stock",
+        )
+        .map((item) => [item.size, item.quantity]),
+    ),
     stock: row.stock.reduce((total, item) => total + item.quantity, 0),
     description: row.description,
     material: row.material,

@@ -32,6 +32,8 @@ export type Product = {
   sizes: string[];
   /** Sizes listed but currently unavailable (0 units). */
   soldOutSizes: string[];
+  /** Units left, only for sizes that are low on stock (1 to 5). */
+  lowStockSizes: Record<string, number>;
   /** Units available across all sizes; 0 means sold out. */
   stock: number;
   description: string;
