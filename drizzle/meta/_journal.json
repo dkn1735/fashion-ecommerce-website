@@ -29,6 +29,13 @@
       "when": 1794037013059,
       "tag": "0003_carts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794177757127,
+      "tag": "0004_product_status",
+      "breakpoints": true
     }
   ]
 }

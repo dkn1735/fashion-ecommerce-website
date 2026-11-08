@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
@@ -41,7 +41,9 @@ export async function writeCart(userId: string, lines: CartLine[]) {
 /**
  * Current price, colours and per-size stock for the given product codes.
  * Deliberately not wrapped in `cache()` and not built on `getProducts()`:
- * stock checks must see the database, not an earlier read.
+ * stock checks must see the database, not an earlier read. Draft products are
+ * left out, so cart rules treat them like removed ones: they can't be added,
+ * `reconcileCart()` drops them and checkout can't include them.
  */
 export async function getCartProducts(
   codes: string[],
@@ -49,7 +51,10 @@ export async function getCartProducts(
   if (codes.length === 0) return new Map();
 
   const rows = await db.query.products.findMany({
-    where: inArray(productsTable.code, codes),
+    where: and(
+      inArray(productsTable.code, codes),
+      eq(productsTable.status, "active"),
+    ),
     with: { stock: { columns: { size: true, quantity: true } } },
   });
 
