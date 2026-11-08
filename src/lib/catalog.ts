@@ -7,7 +7,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { asc, desc, eq, exists } from "drizzle-orm";
+import { and, asc, desc, eq, exists, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -17,9 +17,12 @@ import {
 } from "@/db/schema";
 import type { Category, Product } from "@/lib/types";
 
-const findProducts = (where?: ReturnType<typeof eq>) =>
+/** The storefront only ever sees active products; drafts stay in the admin. */
+const isActive = eq(productsTable.status, "active");
+
+const findProducts = (where?: SQL) =>
   db.query.products.findMany({
-    where,
+    where: where ? and(isActive, where) : isActive,
     with: {
       category: { columns: { slug: true, name: true } },
       stock: {
@@ -90,7 +93,7 @@ export async function getBestSellers(limit?: number) {
   return limit === undefined ? ranked : ranked.slice(0, limit);
 }
 
-/** Categories that have at least one product, A–Z. */
+/** Categories that have at least one active product, A–Z. */
 export const getCategories = cache(async (): Promise<Category[]> => {
   return db
     .select({ slug: categoriesTable.slug, name: categoriesTable.name })
@@ -100,7 +103,9 @@ export const getCategories = cache(async (): Promise<Category[]> => {
         db
           .select({ id: productsTable.id })
           .from(productsTable)
-          .where(eq(productsTable.categoryId, categoriesTable.id)),
+          .where(
+            and(isActive, eq(productsTable.categoryId, categoriesTable.id)),
+          ),
       ),
     )
     .orderBy(asc(categoriesTable.name));

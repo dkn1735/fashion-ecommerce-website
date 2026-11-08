@@ -20,6 +20,8 @@ import type { Swatch } from "@/lib/types";
 
 export const department = pgEnum("department", ["women", "men", "unisex"]);
 export const productBadge = pgEnum("product_badge", ["new", "bestseller"]);
+/** `draft` products are hidden from the storefront and can't be bought. */
+export const productStatus = pgEnum("product_status", ["active", "draft"]);
 
 export const categories = pgTable("categories", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -41,6 +43,7 @@ export const products = pgTable(
       .notNull()
       .references(() => categories.id, { onDelete: "restrict" }),
     department: department().notNull(),
+    status: productStatus().notNull().default("active"),
     /** Minor units (cents). */
     priceCents: integer().notNull(),
     /** Original price in cents; null when not on sale. */

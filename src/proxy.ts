@@ -2,7 +2,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Optimistic gate for signed-in areas: no session cookie → sign-in page.
+ * Optimistic gate for the account area: no session cookie → sign-in page.
  * It only checks that the cookie exists (no database call), so it is not
  * protection on its own. Pages and actions verify the session with
  * `requireUser()` / `requireAdmin()` from `@/lib/session`.
@@ -15,5 +15,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/admin/:path*"],
+  // Not /admin: admin pages host Server Actions, which POST to the page URL,
+  // and a redirect from here reaches the action client as an unreadable
+  // response. `requireAdmin()` sends signed-out visitors to sign-in instead.
+  matcher: ["/account/:path*"],
 };
