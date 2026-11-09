@@ -1,14 +1,18 @@
-import Link from "next/link";
+import {
+  NotFoundMessage,
+  notFoundMetadata,
+} from "@/components/layout/not-found-message";
 
-import { buttonVariants } from "@/components/ui/button";
+export const metadata = notFoundMetadata;
 
+/**
+ * Unmatched URLs and `notFound()` outside `(shop)` (the admin area). These
+ * render under the root layout alone, so this page owns the `<main>`.
+ */
 export default function NotFound() {
   return (
     <main className="container-prose flex flex-1 flex-col items-center justify-center gap-4 py-24 text-center">
-      <h1 className="text-2xl">Page not found</h1>
-      <Link href="/" className={buttonVariants({ variant: "secondary" })}>
-        Back to home
-      </Link>
+      <NotFoundMessage className="contents" />
     </main>
   );
 }

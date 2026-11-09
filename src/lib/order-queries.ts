@@ -1,16 +1,16 @@
 import "server-only";
 
+import { cache } from "react";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import { orderItems, orders } from "@/db/schema";
+import { isUuid } from "@/lib/utils";
 
 /*
  * Shopper-facing order reads. Every query takes the signed-in user's id, so
  * nobody can read another shopper's order by guessing a URL.
  */
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Abandoned and unfinished checkouts aren't orders from the shopper's view. */
 const PLACED_STATUSES = [
@@ -49,9 +49,16 @@ export async function getPlacedOrders(userId: string) {
 export type Order = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 export async function getOrder(userId: string, orderId: string) {
-  if (!UUID.test(orderId)) return undefined;
+  if (!isUuid(orderId)) return undefined;
   return db.query.orders.findFirst({
     where: and(eq(orders.id, orderId), eq(orders.userId, userId)),
     with: { items: true },
   });
 }
+
+/**
+ * `getOrder()` cached per request, for an order page and its
+ * `generateMetadata`, which both need the order. Server Actions call
+ * `getOrder()` itself, so they always read the current status.
+ */
+export const getOrderForPage = cache(getOrder);
