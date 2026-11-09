@@ -28,7 +28,10 @@ export default async function CartPage({ searchParams }: PageProps<"/cart">) {
   const notice = checkoutNotice((await searchParams).checkout);
 
   const lines = await readCart(user.id);
-  const products = await getCartProducts(lines.map((line) => line.code));
+  const products = await getCartProducts(
+    user.id,
+    lines.map((line) => line.code),
+  );
   const cart = priceCart(lines, products);
   const isEmpty = cart.items.length === 0;
 

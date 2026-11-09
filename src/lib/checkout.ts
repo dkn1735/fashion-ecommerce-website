@@ -141,6 +141,10 @@ export function checkoutBlocker(cart: CartView): string | undefined {
 
 export type StockDemand = { code: string; size: string; quantity: number };
 
+/** One key per product and size, the unit stock is kept in. */
+export const stockKey = (code: string, size: string) =>
+  JSON.stringify([code, size]);
+
 /**
  * Units needed per product and size, since colours share a size's stock.
  * Sorted so every transaction takes row locks in the same order, which is what
@@ -149,7 +153,7 @@ export type StockDemand = { code: string; size: string; quantity: number };
 export function stockDemand(items: StockDemand[]): StockDemand[] {
   const totals = new Map<string, StockDemand>();
   for (const { code, size, quantity } of items) {
-    const key = JSON.stringify([code, size]);
+    const key = stockKey(code, size);
     const existing = totals.get(key);
     if (existing) existing.quantity += quantity;
     else totals.set(key, { code, size, quantity });

@@ -49,7 +49,7 @@ function toRef(input: unknown): CartItemRef | undefined {
 async function loadCart(userId: string, ref: CartItemRef) {
   const stored = await readCart(userId);
   const codes = new Set([...stored.map((line) => line.code), ref.code]);
-  const products = await getCartProducts([...codes]);
+  const products = await getCartProducts(userId, [...codes]);
   return {
     lines: reconcileCart(stored, products),
     product: products.get(ref.code),
@@ -128,7 +128,10 @@ export async function startCheckout(): Promise<CheckoutResult> {
     }
 
     const stored = await readCart(user.id);
-    const products = await getCartProducts(stored.map((line) => line.code));
+    const products = await getCartProducts(
+      user.id,
+      stored.map((line) => line.code),
+    );
     const cart = priceCart(stored, products);
 
     const blocker = checkoutBlocker(cart);

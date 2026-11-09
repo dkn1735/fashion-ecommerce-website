@@ -1,12 +1,10 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
-import { orderItems } from "@/db/schema";
-import { readCart, writeCart } from "@/lib/cart-server";
-import { subtractOrderFromCart } from "@/lib/checkout";
-import { claimCartClear, syncOrderFromSession } from "@/lib/orders";
+import { removeOrderFromCart } from "@/lib/cart-server";
+import { syncOrderFromSession } from "@/lib/orders";
 import { getStripe } from "@/lib/stripe";
 
 /**
@@ -24,22 +22,9 @@ export async function confirmOrderPayment(
 
   if (
     (status === "paid" || status === "processing") &&
-    (await claimCartClear(db, orderId))
+    (await removeOrderFromCart(userId, orderId))
   ) {
-    const items = await db
-      .select({
-        code: orderItems.productCode,
-        size: orderItems.size,
-        color: orderItems.color,
-        quantity: orderItems.quantity,
-      })
-      .from(orderItems)
-      .where(eq(orderItems.orderId, orderId));
-
-    await writeCart(
-      userId,
-      subtractOrderFromCart(await readCart(userId), items),
-    );
+    revalidatePath("/cart");
   }
 
   return status;

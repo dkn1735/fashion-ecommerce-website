@@ -8,7 +8,7 @@
  * - `syncOrderFromSession` is the only way an order learns about a payment.
  */
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import Stripe from "stripe";
 
 import type { Database } from "@/db/client";
@@ -32,12 +32,11 @@ import {
   nextRefundState,
   type SessionSnapshot,
 } from "@/lib/order-status";
+import { isUuid } from "@/lib/utils";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export type StripeEventRef = { id: string; type: string };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class OutOfStock extends Error {}
 
@@ -256,7 +255,7 @@ export async function applySession(
 
   return db.transaction(async (tx) => {
     if (!(await claimEvent(tx, event))) return undefined;
-    if (!orderId || !UUID.test(orderId)) return undefined;
+    if (!isUuid(orderId)) return undefined;
 
     const order = await lockOrder(tx, orderId);
     if (!order) return undefined;
@@ -388,6 +387,26 @@ export async function supersedePendingOrder(
     : { status: "completed", orderId: pending.id };
 }
 
+/**
+ * The order a charge paid for: by the `order_id` metadata Stripe copies from
+ * the PaymentIntent, or else by the PaymentIntent id saved when the order was
+ * paid, so a charge without that metadata still finds its order.
+ */
+async function findChargeOrder(tx: Transaction, charge: Stripe.Charge) {
+  const orderId = charge.metadata?.order_id;
+  if (isUuid(orderId)) return orderId;
+
+  const intent = charge.payment_intent;
+  const intentId = typeof intent === "string" ? intent : intent?.id;
+  if (!intentId) return undefined;
+
+  const [order] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.stripePaymentIntentId, intentId));
+  return order?.id;
+}
+
 /** Records a refund using Stripe's running total for the charge. */
 export async function applyRefund(
   db: Database,
@@ -396,11 +415,15 @@ export async function applyRefund(
   event?: StripeEventRef,
 ) {
   const charge = await stripe.charges.retrieve(chargeId);
-  const orderId = charge.metadata.order_id;
 
   await db.transaction(async (tx) => {
     if (!(await claimEvent(tx, event))) return;
-    if (!orderId || !UUID.test(orderId)) return;
+
+    const orderId = await findChargeOrder(tx, charge);
+    if (!orderId) {
+      console.error(`Refunded charge ${charge.id} matches no order`);
+      return;
+    }
 
     const order = await lockOrder(tx, orderId);
     if (!order) return;
@@ -417,14 +440,4 @@ export async function applyRefund(
       .set({ status: next.status, refundedCents: next.refundedCents })
       .where(eq(orders.id, order.id));
   });
-}
-
-/** True for the one call that should remove the order from the cart. */
-export async function claimCartClear(db: Database, orderId: string) {
-  const updated = await db
-    .update(orders)
-    .set({ cartClearedAt: new Date() })
-    .where(and(eq(orders.id, orderId), isNull(orders.cartClearedAt)))
-    .returning({ id: orders.id });
-  return updated.length > 0;
 }
