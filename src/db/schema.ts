@@ -18,6 +18,14 @@ import {
 import type { CartLine } from "@/lib/cart";
 import type { Swatch } from "@/lib/types";
 
+/*
+ * Every table has RLS enabled with no policies, so Supabase's Data API roles
+ * (anon, authenticated) can neither read nor write any of them: no password
+ * hashes or addresses leak, and nobody can change a price or stock level
+ * behind the app's validation. The app connects as the table owner and is
+ * unaffected. Give every new table `.enableRLS()` too.
+ */
+
 export const department = pgEnum("department", ["women", "men", "unisex"]);
 export const productBadge = pgEnum("product_badge", ["new", "bestseller"]);
 /** `draft` products are hidden from the storefront and can't be bought. */
@@ -27,7 +35,7 @@ export const categories = pgTable("categories", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   slug: text().notNull().unique(),
   name: text().notNull(),
-});
+}).enableRLS();
 
 export const products = pgTable(
   "products",
@@ -70,7 +78,7 @@ export const products = pgTable(
       sql`${t.compareAtCents} IS NULL OR ${t.compareAtCents} > ${t.priceCents}`,
     ),
   ],
-);
+).enableRLS();
 
 /**
  * Units available to sell per product and size. Checkout takes units out when
@@ -91,7 +99,7 @@ export const productStock = pgTable(
     primaryKey({ columns: [t.productId, t.size] }),
     check("product_stock_quantity_non_negative", sql`${t.quantity} >= 0`),
   ],
-);
+).enableRLS();
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
   products: many(products),
@@ -116,10 +124,6 @@ export const productStockRelations = relations(productStock, ({ one }) => ({
  * Authentication (Better Auth core schema). Written by hand to match the
  * fields Better Auth expects; `src/lib/auth.ts` maps its models to these
  * tables. IDs are text because Better Auth generates them.
- *
- * RLS is enabled with no policies: Supabase's Data API roles (anon,
- * authenticated) can't read password hashes or session tokens, while the
- * app connects as the table owner and is unaffected.
  */
 
 export const userRoles = ["customer", "admin"] as const;

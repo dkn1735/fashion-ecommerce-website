@@ -36,6 +36,13 @@
       "when": 1794177757127,
       "tag": "0004_product_status",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794182409933,
+      "tag": "0005_catalog_rls",
+      "breakpoints": true
     }
   ]
 }
