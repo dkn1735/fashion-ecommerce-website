@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getAdminStock } from "@/lib/admin/stock";
 import { requireAdmin } from "@/lib/session";
 import { getStockState } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, firstParam } from "@/lib/utils";
 
 import { AdminPageHeader } from "../_components/admin-page-header";
 import { adminMetadata } from "../_components/admin-metadata";
@@ -25,8 +25,6 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]["value"];
 
-const first = (value: string | string[] | undefined) => [value].flat()[0] ?? "";
-
 /** Per size, so a product with one sold-out size shows under "Sold out". */
 const sizeState = (quantity: number) => getStockState({ stock: quantity });
 
@@ -36,8 +34,8 @@ export default async function AdminStockPage({
   await requireAdmin();
 
   const params = await searchParams;
-  const query = first(params.q).trim().slice(0, 80);
-  const requested = first(params.view);
+  const query = firstParam(params.q).trim().slice(0, 80);
+  const requested = firstParam(params.view);
   const view: View = VIEWS.some((v) => v.value === requested)
     ? (requested as View)
     : "all";
