@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { RotateCcw, Truck } from "lucide-react";
 
 import { Breadcrumb } from "@/components/layout/breadcrumb";
+import { notFoundMetadata } from "@/components/layout/not-found-message";
 import { SectionHeader } from "@/components/layout/section-header";
 import { ProductCard } from "@/components/product/product-card";
 import { StockStatus } from "@/components/product/stock-status";
@@ -33,7 +34,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const product = await getProductBySlug((await params).slug);
-  if (!product) return {};
+  if (!product) return notFoundMetadata;
   return { title: product.name, description: product.description };
 }
 

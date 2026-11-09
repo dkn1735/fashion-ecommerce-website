@@ -7,8 +7,7 @@ import { orders } from "@/db/schema";
 import { expireOrderSession } from "@/lib/orders";
 import { requireUser } from "@/lib/session";
 import { getStripe } from "@/lib/stripe";
-
-const UUID = /^[0-9a-f-]{36}$/i;
+import { isUuid } from "@/lib/utils";
 
 /**
  * Stripe's back link. Ends the session so the shopper's items go back on sale
@@ -19,7 +18,7 @@ export async function GET(request: NextRequest) {
   const { user } = await requireUser();
 
   const orderId = request.nextUrl.searchParams.get("order");
-  if (!orderId || !UUID.test(orderId)) redirect("/cart");
+  if (!isUuid(orderId)) redirect("/cart");
 
   const [order] = await db
     .select({
@@ -33,7 +32,19 @@ export async function GET(request: NextRequest) {
 
   let status = order.status;
   if (status === "pending" && order.sessionId) {
-    const updated = await expireOrderSession(db, getStripe(), order.sessionId);
+    let updated;
+    try {
+      updated = await expireOrderSession(db, getStripe(), order.sessionId);
+    } catch (error) {
+      // Stripe couldn't be reached. The session expires on its own, and the
+      // bag counts the shopper's own held units as theirs meanwhile, so they
+      // can carry on.
+      console.error(
+        `Order ${orderId}: couldn't end checkout on cancel:`,
+        error,
+      );
+      redirect("/cart");
+    }
     if (updated?.status === "expired") redirect("/cart?checkout=cancelled");
     status = updated?.status ?? status;
   }

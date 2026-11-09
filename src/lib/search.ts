@@ -7,6 +7,7 @@
 
 import { getProducts } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
+import { firstParam } from "@/lib/utils";
 
 /** Longer queries are cut off; nobody types a paragraph into search. */
 export const MAX_QUERY_LENGTH = 80;
@@ -35,8 +36,7 @@ const words = (value: string) => normalize(value).split(" ").filter(Boolean);
 export function parseQuery(
   params: Record<string, string | string[] | undefined>,
 ) {
-  const value = [params.q].flat()[0] ?? "";
-  return value.trim().slice(0, MAX_QUERY_LENGTH);
+  return firstParam(params.q).trim().slice(0, MAX_QUERY_LENGTH);
 }
 
 type Field = { weight: number; words: string[] };

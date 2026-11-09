@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CircleCheck, Clock, Info } from "lucide-react";
 
+import { notFoundMetadata } from "@/components/layout/not-found-message";
 import { buttonVariants } from "@/components/ui/button";
-import { getOrder } from "@/lib/order-queries";
+import { removeOrderFromCart } from "@/lib/cart-server";
+import { getOrderForPage } from "@/lib/order-queries";
 import { isActiveOrder, type OrderStatus } from "@/lib/order-status";
 import { requireUser } from "@/lib/session";
 
@@ -20,10 +22,16 @@ import {
 } from "../../../account/orders/_components/order-status";
 import { PaymentWatcher } from "./_components/payment-watcher";
 
-export const metadata: Metadata = {
-  title: "Order confirmation",
-  robots: { index: false },
-};
+export async function generateMetadata({
+  params,
+}: PageProps<"/checkout/confirmation/[id]">): Promise<Metadata> {
+  const { user } = await requireUser();
+  const order = await getOrderForPage(user.id, (await params).id);
+  return {
+    ...(order ? { title: "Order confirmation" } : notFoundMetadata),
+    robots: { index: false },
+  };
+}
 
 /** What this page explains. Anything else already has a home on the order page. */
 const CONFIRMATION_STATUSES: readonly OrderStatus[] = [
@@ -53,11 +61,24 @@ export default async function OrderConfirmationPage({
   const { id } = await params;
 
   // Scoped to this shopper, so someone else's order is a plain 404.
-  const order = await getOrder(user.id, id);
+  const order = await getOrderForPage(user.id, id);
   if (!order) notFound();
 
   const orderHref = `/account/orders/${order.id}`;
   if (!CONFIRMATION_STATUSES.includes(order.status)) redirect(orderHref);
+
+  // The return route normally clears the bag. If it failed after the webhook
+  // had already settled the order, no watcher runs, so finish the job here.
+  if (
+    order.cartClearedAt === null &&
+    (order.status === "paid" || order.status === "processing")
+  ) {
+    try {
+      await removeOrderFromCart(user.id, order.id);
+    } catch (error) {
+      console.error(`Order ${order.id}: couldn't clear the bag:`, error);
+    }
+  }
 
   const notice = orderStatusNotice(order.status);
   const Icon = icons[notice.tone];

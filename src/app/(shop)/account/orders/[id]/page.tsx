@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { notFoundMetadata } from "@/components/layout/not-found-message";
 import { buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { getOrder } from "@/lib/order-queries";
+import { getOrderForPage } from "@/lib/order-queries";
 import { requireUser } from "@/lib/session";
 
 import { formatDate } from "../../_components/detail-list";
@@ -19,10 +20,16 @@ import {
   orderStatusNotice,
 } from "../_components/order-status";
 
-export const metadata: Metadata = {
-  title: "Order details",
-  robots: { index: false },
-};
+export async function generateMetadata({
+  params,
+}: PageProps<"/account/orders/[id]">): Promise<Metadata> {
+  const { user } = await requireUser();
+  const order = await getOrderForPage(user.id, (await params).id);
+  return {
+    ...(order ? { title: "Order details" } : notFoundMetadata),
+    robots: { index: false },
+  };
+}
 
 export default async function OrderPage({
   params,
@@ -31,7 +38,7 @@ export default async function OrderPage({
   const { id } = await params;
 
   // Scoped to this shopper, so someone else's order is a plain 404.
-  const order = await getOrder(user.id, id);
+  const order = await getOrderForPage(user.id, id);
   if (!order) notFound();
 
   const notice = orderStatusNotice(order.status, order.refundedCents);

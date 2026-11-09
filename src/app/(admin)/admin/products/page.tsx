@@ -7,7 +7,7 @@ import { Price } from "@/components/ui/price";
 import { getAdminProducts } from "@/lib/admin/products";
 import { requireAdmin } from "@/lib/session";
 import { getStockState } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, firstParam } from "@/lib/utils";
 
 import { AdminPageHeader } from "../_components/admin-page-header";
 import { controlClass } from "../_components/form-field";
@@ -24,8 +24,6 @@ const FILTERS = [
 
 type Filter = (typeof FILTERS)[number]["value"];
 
-const first = (value: string | string[] | undefined) => [value].flat()[0] ?? "";
-
 const STOCK_LABEL = {
   "sold-out": "Sold out",
   "low-stock": "Low",
@@ -38,8 +36,8 @@ export default async function AdminProductsPage({
   await requireAdmin();
 
   const params = await searchParams;
-  const query = first(params.q).trim().slice(0, 80);
-  const requested = first(params.status);
+  const query = firstParam(params.q).trim().slice(0, 80);
+  const requested = firstParam(params.status);
   const filter: Filter = FILTERS.some((f) => f.value === requested)
     ? (requested as Filter)
     : "all";

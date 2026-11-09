@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { orderItems, orders, products, productStock } from "@/db/schema";
 import type { StockChange, StockRow } from "@/lib/admin/stock-input";
+import { stockKey } from "@/lib/checkout";
 import { ACTIVE_ORDER_STATUSES } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/session";
 
@@ -52,13 +53,13 @@ export async function getAdminStock() {
   ]);
 
   const heldBy = new Map(
-    held.map((row) => [JSON.stringify([row.code, row.size]), row.units]),
+    held.map((row) => [stockKey(row.code, row.size), row.units]),
   );
   return rows.map((product) => ({
     ...product,
     stock: product.stock.map((row) => ({
       ...row,
-      held: heldBy.get(JSON.stringify([product.code, row.size])) ?? 0,
+      held: heldBy.get(stockKey(product.code, row.size)) ?? 0,
     })),
   }));
 }
